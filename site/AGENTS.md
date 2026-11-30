@@ -20,6 +20,11 @@
   number input declares `min`/`max`/`step`; read and listen to it, not the
   slider. Propagating one control's value to others must write the sibling
   controls in place — re-rendering the rows kills an in-progress drag.
+- **Help is a `HelpTip`, and its visual is generated.** Explanations go in
+  `HelpTip.astro` (dismissals live in `src/lib/help-tip.ts`); any diagram
+  inside one is built at build time by the same function the widget runs, never
+  drawn by hand. A transformation's diagram and prose come from its own `demo`
+  and `whenToUse` fields in `catalog.ts`.
 - **The résumé has no committed PDF.** `/professional` renders the `experience`
   collection and generates the PDF client-side; edit content files, not a binary.
 

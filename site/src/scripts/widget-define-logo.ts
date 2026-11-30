@@ -6,6 +6,9 @@ import {
 } from '../lib/logo/geometry';
 import { createNumericField, linkNumericFields } from '../lib/numeric-field';
 import {
+  AUTHOR_MAX,
+  DESCRIPTION_MAX,
+  SLUG_MAX,
   parseDefinition,
   type LogoDefinition,
 } from '../lib/logo/definition';
@@ -43,6 +46,7 @@ export const REQUIRED_IDS = [
   'logo-interior-color',
   'logo-interior-opacity',
   'logo-manifest',
+  'logo-match-interior',
   'logo-message',
   'logo-param-form',
   'logo-pipeline',
@@ -73,6 +77,23 @@ const VERTEX_SECTION = '[data-logo-vertices]';
 /** The numbering diagram for the side count currently chosen. */
 const NUMBERING = '[data-logo-numbering]';
 
+/**
+ * What a side and a vertex look like before anyone touches them.
+ *
+ * Named here rather than built inline because they are reached for twice: when
+ * a new side appears, and when "same for all" is re-checked over values that
+ * have drifted apart.
+ */
+const DEFAULT_SIDE_STYLE: SideStyle = { color: '#0f172a', opacity: 1, width: 24 };
+const DEFAULT_JOIN: JoinStyle = 'miter';
+
+/** The limit each export field counts against, keyed by its `data-logo-count`. */
+const COUNT_MAX: Record<string, number> = {
+  author: AUTHOR_MAX,
+  description: DESCRIPTION_MAX,
+  slug: SLUG_MAX,
+};
+
 export function initDefineLogo(): void {
   if (
     REQUIRED_IDS.some((id) => document.getElementById(id) === null) ||
@@ -94,6 +115,7 @@ export function initDefineLogo(): void {
   const interiorColor = input('logo-interior-color');
   const interiorOpacity = input('logo-interior-opacity');
   const manifest = el('logo-manifest');
+  const matchInterior = input('logo-match-interior');
   const message = el('logo-message');
   const paramForm = el<HTMLFormElement>('logo-param-form');
   const pipelineList = el('logo-pipeline');
@@ -132,10 +154,11 @@ export function initDefineLogo(): void {
   const syncLists = (): void => {
     const count = sides();
     const joinCount = count === 1 ? 0 : count;
-    const style = (): SideStyle => ({ color: '#0f172a', opacity: 1, width: 24 });
-    while (sideStyles.length < count) sideStyles.push({ ...(sideStyles[0] ?? style()) });
+    while (sideStyles.length < count) {
+      sideStyles.push({ ...(sideStyles[0] ?? DEFAULT_SIDE_STYLE) });
+    }
     sideStyles.length = count;
-    while (vertexJoins.length < joinCount) vertexJoins.push(vertexJoins[0] ?? 'miter');
+    while (vertexJoins.length < joinCount) vertexJoins.push(vertexJoins[0] ?? DEFAULT_JOIN);
     vertexJoins.length = joinCount;
   };
 
@@ -245,6 +268,34 @@ export function initDefineLogo(): void {
       sideRows.appendChild(row);
       return controls;
     });
+    updateSideControlModes();
+  };
+
+  /**
+   * Reflect "match interior" in the controls themselves.
+   *
+   * Matching means every side carries one colour, so "same for all" is implied
+   * rather than optional, and the per-side swatches no longer decide anything.
+   * Leaving them live would let the UI claim an edit the model would discard.
+   */
+  const updateSideControlModes = (): void => {
+    const matched = matchInterior.checked;
+    if (matched) uniformSides.checked = true;
+    uniformSides.disabled = matched;
+    for (const controls of sideControls) controls.color.disabled = matched;
+  };
+
+  /**
+   * Drive every side's colour from the interior fill.
+   *
+   * Colour only. A band and an interior sharing a colour at different
+   * opacities is an ordinary thing to want, so the opacity sliders stay the
+   * visitor's.
+   */
+  const applyMatchInterior = (): void => {
+    if (!matchInterior.checked) return;
+    sideStyles = sideStyles.map((style) => ({ ...style, color: interiorColor.value }));
+    showSideStyles();
   };
 
   const renderVertexRows = (): void => {
@@ -261,7 +312,7 @@ export function initDefineLogo(): void {
         const next = select.value as JoinStyle;
         if (uniformJoins.checked) {
           vertexJoins = vertexJoins.map(() => next);
-          for (const control of joinControls) control.value = next;
+          showVertexJoins();
         } else vertexJoins[index] = next;
         refresh();
       });
@@ -269,6 +320,30 @@ export function initDefineLogo(): void {
       return select;
     });
   };
+
+  /** The vertex counterpart of `showSideStyles`. */
+  const showVertexJoins = (): void => {
+    joinControls.forEach((select, index) => {
+      select.value = vertexJoins[index];
+    });
+  };
+
+  /**
+   * Whether the per-side and per-vertex values currently agree.
+   *
+   * Re-checking "same for all" over values that have drifted apart cannot
+   * elect one row's value as the winner — there is no principled way to pick
+   * which side wins — so it puts them all back to the defaults instead.
+   */
+  const sidesAgree = (): boolean =>
+    sideStyles.every(
+      (style) =>
+        style.color === sideStyles[0].color &&
+        style.opacity === sideStyles[0].opacity &&
+        style.width === sideStyles[0].width,
+    );
+
+  const joinsAgree = (): boolean => vertexJoins.every((join) => join === vertexJoins[0]);
 
   /** Show the numbering diagram that matches the shape in play. */
   const showNumbering = (): void => {
@@ -409,6 +484,14 @@ export function initDefineLogo(): void {
     paramForm.appendChild(cancel);
   };
 
+  /** Live character counts, so a limit is visible well before it bites. */
+  const renderCounts = (): void => {
+    for (const label of document.querySelectorAll<HTMLElement>('[data-logo-count]')) {
+      const name = label.dataset.logoCount!;
+      label.textContent = `${input(`logo-${name}`).value.length}/${COUNT_MAX[name]}`;
+    }
+  };
+
   const renderManifest = (): void => {
     manifest.replaceChildren();
     for (const path of packagePaths(slug.value || 'logo')) {
@@ -443,6 +526,7 @@ export function initDefineLogo(): void {
 
   const refresh = (): void => {
     updateDissolve();
+    renderCounts();
     renderManifest();
     const result = geometry();
     const parsed = parseDefinition(definition());
@@ -563,7 +647,35 @@ export function initDefineLogo(): void {
     refresh();
   });
 
-  for (const field of [canvasColor, canvasOpacity, interiorColor, interiorOpacity]) {
+  matchInterior.addEventListener('change', () => {
+    updateSideControlModes();
+    applyMatchInterior();
+    refresh();
+  });
+
+  uniformSides.addEventListener('change', () => {
+    if (!uniformSides.checked || sidesAgree()) return;
+    sideStyles = sideStyles.map(() => ({ ...DEFAULT_SIDE_STYLE }));
+    applyMatchInterior();
+    showSideStyles();
+    refresh();
+  });
+
+  uniformJoins.addEventListener('change', () => {
+    if (!uniformJoins.checked || joinsAgree()) return;
+    vertexJoins = vertexJoins.map(() => DEFAULT_JOIN);
+    showVertexJoins();
+    refresh();
+  });
+
+  // The interior colour is handled on its own, because "match interior" has to
+  // follow it before anything is redrawn.
+  interiorColor.addEventListener('change', () => {
+    applyMatchInterior();
+    refresh();
+  });
+
+  for (const field of [canvasColor, canvasOpacity, interiorOpacity]) {
     field.addEventListener('change', refresh);
   }
   curveResolution.addEventListener('change', refresh);

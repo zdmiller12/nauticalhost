@@ -106,10 +106,18 @@ persisted across loads).
     whatever box it lands in, so its size relative to its own frame is a
     property of the export, not a choice.
   - Help that would otherwise be a paragraph is a diagram: side and vertex
-    numbering, the three join styles, and what curve quality costs are all
+    numbering, the three join styles, what curve quality costs, a before/after
+    for every catalog operation, and what chaining steps does are all
     **generated at build time by the functions the widget itself runs**
-    (`vertexAngles`, `castStroke`, `arcSegments`). The help cannot drift into
-    describing a shape the code does not build.
+    (`vertexAngles`, `castStroke`, `arcSegments`, `runPipeline`). The help
+    cannot drift into describing a shape the code does not build. Each
+    operation's diagram comes from its own `demo` parameters and its prose from
+    its own `whenToUse`, both in `catalog.ts`, so adding an operation still
+    needs no markup change.
+  - `convexHull` is **a no-op in practice**. Convexity is a pipeline invariant,
+    so the hull of anything this widget builds is that shape itself. It is kept
+    as a guard against a future operation that can dent an outline, and its
+    help says so rather than implying an effect it does not have.
 
 ### Numeric controls
 
@@ -128,6 +136,29 @@ to the number input, never the slider. Two consequences worth knowing:
 - Anything that propagates one row's edit to others (the "same for all"
   toggles) must write the sibling controls **in place**. Re-rendering the rows
   would tear out the slider the pointer is still holding and kill the drag.
+
+### Help popovers
+
+`HelpTip.astro` is a `<details>`, so the explanation opens and closes before
+any script runs. `src/lib/help-tip.ts` adds the four dismissals a bare
+`<details>` has no notion of: the ✕, the "Close" link, a click anywhere
+outside, and Escape. Opening one closes the others, so only one explanation
+ever sits on top of the controls. The outside-click listener is attached once
+per document, in capture phase — a click outside is by definition not an event
+any one popover receives, and capture survives a handler that stops
+propagation on the way back up.
+
+### Two toggles with non-obvious semantics
+
+- **Same for all** reaching *checked* over values that have drifted apart
+  restores the **defaults** rather than electing one row's value. There is no
+  principled way to pick which side wins, so none does.
+- **Match interior** drives every side's colour from the interior fill. It
+  implies "same for all" — one colour across every side is what matching means
+  — so that box is checked and disabled while it is on, and the per-side
+  swatches are disabled too, because leaving them live would let the UI claim
+  an edit the model discards. Opacity stays per-side: a band and an interior
+  sharing a colour at different opacities is an ordinary thing to want.
 
 ## Publishing a photo
 

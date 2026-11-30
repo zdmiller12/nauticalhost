@@ -15,8 +15,14 @@ import {
   flattenArc,
   vertexAngles,
 } from '../lib/logo/geometry';
-import { AUTHOR_MAX, DESCRIPTION_MAX, SLUG_MAX } from '../lib/logo/definition';
+import {
+  AUTHOR_MAX,
+  DESCRIPTION_MAX,
+  SLUG_MAX,
+  SLUG_PATTERN,
+} from '../lib/logo/definition';
 import { DEFAULT_MITER_LIMIT, castStroke, type JoinStyle } from '../lib/logo/stroke';
+import { runPipeline } from '../lib/logo/transform';
 import { WIDGETS } from '../lib/widgets';
 
 const currencies = currencyOptions();
@@ -40,7 +46,7 @@ const steps = [
   { label: 'Shape', number: 1 },
   { label: 'Style', number: 2 },
   { label: 'Transform', number: 3 },
-  { label: 'Identity and download', number: 4 },
+  { label: 'Export', number: 4 },
 ];
 
 const field = 'rounded border border-line bg-paper px-2 py-1 text-ink';
@@ -168,6 +174,90 @@ const joinSamples = (['bevel', 'miter', 'round'] as JoinStyle[]).map((join) => {
   // real renderer draws the band too.
   return { join, path: `${subpath(cast.value.outer.points)} ${subpath(cast.value.interior.points)}` };
 });
+
+// --- What each transformation does ------------------------------------------
+
+const OP_BOX = 104;
+/** One world extent for all ten diagrams, so their effects compare directly. */
+const OP_EXTENT = 720;
+
+const opPath = (points: { x: number; y: number }[]): string =>
+  `${points
+    .map((point, i) => {
+      const x = OP_BOX / 2 + (point.x * OP_BOX) / (2 * OP_EXTENT);
+      const y = OP_BOX / 2 - (point.y * OP_BOX) / (2 * OP_EXTENT);
+      return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`;
+    })
+    .join(' ')} Z`;
+
+const opSamples = CATALOG.map((spec) => {
+  const sides = spec.demoSides ?? 6;
+  const base = castStroke({
+    circumradius: DEFAULT_CIRCUMRADIUS,
+    curveResolution: DEFAULT_CURVE_RESOLUTION,
+    miterLimit: DEFAULT_MITER_LIMIT,
+    sideStyles: Array.from({ length: sides }, () => ({ color: '#000', opacity: 1, width: 72 })),
+    sides,
+    vertexJoins: Array.from({ length: sides === 1 ? 0 : sides }, () => 'miter' as JoinStyle),
+  });
+  if (!base.ok) throw new Error(`Diagram for "${spec.id}" could not be cast: ${base.error}`);
+  // Declared defaults first, then the demo's overrides, so a diagram can never
+  // reference a parameter the operation does not have.
+  const params = Object.fromEntries(spec.params.map((param) => [param.name, param.default]));
+  const after = runPipeline(
+    base.value,
+    [{ op: spec.id, params: { ...params, ...spec.demo } }],
+    DEFAULT_CURVE_RESOLUTION,
+  );
+  if (!after.ok) throw new Error(`Diagram for "${spec.id}" failed: ${after.error}`);
+  const settings = Object.entries(spec.demo)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([name, value]) => `${name} ${value}`)
+    .join(', ');
+  return {
+    after: `${opPath(after.value.outer.points)} ${opPath(after.value.interior.points)}`,
+    before: opPath(base.value.outer.points),
+    id: spec.id,
+    settings: settings === '' ? 'no parameters' : settings,
+  };
+});
+
+/** Paired with its spec by index, which is how both lists are built. */
+const opSample = (id: string): (typeof opSamples)[number] =>
+  opSamples.find((sample) => sample.id === id)!;
+
+// --- What chaining steps does -----------------------------------------------
+
+const PIPELINE_DEMO = [
+  { op: 'scale', params: { originX: 0, originY: 0, sx: 1.4, sy: 0.72 } },
+  { op: 'rotate', params: { degrees: 24, originX: 0, originY: 0 } },
+];
+
+const pipelineStages = (() => {
+  const base = castStroke({
+    circumradius: DEFAULT_CIRCUMRADIUS,
+    curveResolution: DEFAULT_CURVE_RESOLUTION,
+    miterLimit: DEFAULT_MITER_LIMIT,
+    sideStyles: Array.from({ length: 6 }, () => ({ color: '#000', opacity: 1, width: 72 })),
+    sides: 6,
+    vertexJoins: Array.from({ length: 6 }, () => 'miter' as JoinStyle),
+  });
+  if (!base.ok) throw new Error(`Pipeline diagram could not be cast: ${base.error}`);
+  // Each stage runs the prefix of the demo, which is exactly what the widget
+  // does: step two sees the result of step one, not the original shape.
+  return [
+    { label: 'start', steps: 0 },
+    { label: 'after scale', steps: 1 },
+    { label: 'then rotate', steps: 2 },
+  ].map(({ label, steps: count }) => {
+    const run = runPipeline(base.value, PIPELINE_DEMO.slice(0, count), DEFAULT_CURVE_RESOLUTION);
+    if (!run.ok) throw new Error(`Pipeline diagram failed at "${label}": ${run.error}`);
+    return {
+      label,
+      path: `${opPath(run.value.outer.points)} ${opPath(run.value.interior.points)}`,
+    };
+  });
+})();
 ---
 <BaseLayout title="Widgets" description="Small calculation tools by Zack Miller.">
   <h1 class="text-2xl font-semibold">Widgets</h1>
@@ -179,15 +269,13 @@ const joinSamples = (['bevel', 'miter', 'round'] as JoinStyle[]).map((join) => {
         type="button"
         data-widget-sidebar-toggle
         aria-expanded="true"
-        aria-controls="widget-list"
-        class="group flex w-full items-center justify-between gap-2 border-y border-line px-1 py-3 text-left font-medium hover:text-clay md:w-56 md:border-t-0 aria-[expanded=false]:md:w-auto aria-[expanded=false]:md:gap-3"
+        aria-label="Widget list"
+        class="group flex w-full items-center justify-end border-y border-line px-1 py-3 font-medium tracking-widest text-ink-muted hover:text-clay md:w-56 md:border-t-0 aria-[expanded=false]:md:w-auto"
       >
-        Widgets
-        <span
-          aria-hidden="true"
-          class="text-ink-muted transition-transform group-aria-[expanded=false]:-rotate-90"
-          >▾</span
-        >
+        {/* The arrows point the way the list will move, so the control reads
+            as "put it away" and "bring it back" rather than as a label. */}
+        <span aria-hidden="true" class="group-aria-[expanded=false]:hidden">&lt;&lt;&lt;</span>
+        <span aria-hidden="true" class="hidden group-aria-[expanded=false]:inline">&gt;&gt;&gt;</span>
       </button>
       <ul id="widget-list" class="divide-y divide-line border-b border-line md:w-56">
         {WIDGETS.map((widget, i) => (
@@ -442,15 +530,20 @@ const joinSamples = (['bevel', 'miter', 'round'] as JoinStyle[]).map((join) => {
           </p>
         </div>
 
+        {/*
+          The swatch sits at the right edge of its column, which is where the
+          opacity field's number input also sits, so the two line up.
+        */}
         <div class="mt-6 grid gap-x-8 gap-y-5 sm:grid-cols-2">
           <div class="grid gap-2">
-            <label class="flex items-center gap-2 text-sm">
+            <label class="flex items-center justify-between gap-2 text-sm">
               Background
               <input id="logo-canvas-color" type="color" value="#ffffff" class={swatch} />
             </label>
             <NumericField
               id="logo-canvas-opacity"
-              label="Background opacity"
+              aria-label="Background opacity"
+              label="Opacity"
               max={1}
               min={0}
               step={0.05}
@@ -458,13 +551,14 @@ const joinSamples = (['bevel', 'miter', 'round'] as JoinStyle[]).map((join) => {
             />
           </div>
           <div class="grid gap-2">
-            <label class="flex items-center gap-2 text-sm">
+            <label class="flex items-center justify-between gap-2 text-sm">
               Interior
               <input id="logo-interior-color" type="color" value="#1e293b" class={swatch} />
             </label>
             <NumericField
               id="logo-interior-opacity"
-              label="Interior opacity"
+              aria-label="Interior opacity"
+              label="Opacity"
               max={1}
               min={0}
               step={0.05}
@@ -474,11 +568,16 @@ const joinSamples = (['bevel', 'miter', 'round'] as JoinStyle[]).map((join) => {
         </div>
 
         <div class="mt-6">
-          <div class="flex items-center justify-between">
+          <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
             <h3 class="font-medium">Sides</h3>
-            <label class="flex items-center gap-2 text-sm text-ink-muted">
-              <input id="logo-uniform-sides" type="checkbox" checked /> Same for all
-            </label>
+            <div class="flex flex-wrap items-center gap-4 text-sm text-ink-muted">
+              <label class="flex items-center gap-2">
+                <input id="logo-match-interior" type="checkbox" /> Match interior
+              </label>
+              <label class="flex items-center gap-2">
+                <input id="logo-uniform-sides" type="checkbox" checked /> Same for all
+              </label>
+            </div>
           </div>
           <div id="logo-side-rows" class="mt-2 divide-y divide-line border-y border-line"></div>
         </div>
@@ -533,8 +632,61 @@ const joinSamples = (['bevel', 'miter', 'round'] as JoinStyle[]).map((join) => {
                       <span class="font-medium">{spec.name}</span>
                       <span class="block text-sm text-ink-muted">{spec.summary}</span>
                     </button>
-                    <a href={spec.docsUrl} target="_blank" rel="noopener noreferrer"
-                      class="shrink-0 text-sm text-ink-muted underline hover:text-clay">docs ↗</a>
+                    <span class="flex shrink-0 items-baseline gap-2 text-sm">
+                      <HelpTip label={`What ${spec.name} does`}>
+                        <p class="font-medium">{spec.name}</p>
+                        <ul class="mt-2 flex gap-3">
+                          <li class="text-center">
+                            <svg
+                              width={OP_BOX}
+                              height={OP_BOX}
+                              viewBox={`0 0 ${OP_BOX} ${OP_BOX}`}
+                              aria-hidden="true"
+                              class="text-ink-muted"
+                            >
+                              <path
+                                d={opSample(spec.id).before}
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1"
+                              />
+                            </svg>
+                            <span class="block text-xs text-ink-muted">before</span>
+                          </li>
+                          <li class="text-center">
+                            <svg
+                              width={OP_BOX}
+                              height={OP_BOX}
+                              viewBox={`0 0 ${OP_BOX} ${OP_BOX}`}
+                              aria-hidden="true"
+                            >
+                              {/* The original, dashed, so the change is legible
+                                  rather than left to be remembered. */}
+                              <path
+                                d={opSample(spec.id).before}
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1"
+                                stroke-dasharray="3 3"
+                                class="text-ink-muted"
+                              />
+                              <path
+                                d={opSample(spec.id).after}
+                                fill="currentColor"
+                                fill-rule="evenodd"
+                                class="text-clay"
+                              />
+                            </svg>
+                            <span class="block text-xs text-ink-muted">
+                              {opSample(spec.id).settings}
+                            </span>
+                          </li>
+                        </ul>
+                        <p class="mt-3 text-sm text-ink-muted">{spec.whenToUse}</p>
+                      </HelpTip>
+                      <a href={spec.docsUrl} target="_blank" rel="noopener noreferrer"
+                        class="text-ink-muted underline hover:text-clay">docs ↗</a>
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -549,7 +701,39 @@ const joinSamples = (['bevel', 'miter', 'round'] as JoinStyle[]).map((join) => {
         */}
         <form id="logo-param-form" class="mt-4 max-w-md rounded border border-line px-3 py-3" hidden></form>
 
-        <h3 class="mt-6 font-medium">Pipeline</h3>
+        <h3 class="mt-6 flex items-center font-medium">
+          Pipeline
+          <HelpTip label="What chaining steps does">
+            <p>
+              Each step runs on the result of the one before it, not on the original
+              shape — so the order changes the outcome.
+            </p>
+            <ul class="mt-2 flex items-end gap-1">
+              {pipelineStages.map((stage, i) => (
+                <li class="flex items-end gap-1">
+                  {i > 0 && <span aria-hidden="true" class="pb-6 text-ink-muted">→</span>}
+                  <span class="text-center">
+                    <svg
+                      width={OP_BOX * 0.78}
+                      height={OP_BOX * 0.78}
+                      viewBox={`0 0 ${OP_BOX} ${OP_BOX}`}
+                      aria-hidden="true"
+                      class="text-clay"
+                    >
+                      <path d={stage.path} fill="currentColor" fill-rule="evenodd" />
+                    </svg>
+                    <span class="block text-xs text-ink-muted">{stage.label}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p class="mt-3 text-sm text-ink-muted">
+              Scaling then rotating leans the flattened hexagon. Rotating first and
+              then scaling flattens it along the canvas axes instead, which is a
+              different mark. Up to five steps; remove one with its ✕.
+            </p>
+          </HelpTip>
+        </h3>
         <ol id="logo-pipeline" class="mt-2 divide-y divide-line border-y border-line text-sm"></ol>
 
         <label class="mt-4 flex items-center gap-2 text-sm" data-logo-dissolve-wrap>
@@ -560,20 +744,53 @@ const joinSamples = (['bevel', 'miter', 'round'] as JoinStyle[]).map((join) => {
       </section>
 
       {/* Step 4 */}
-      <section data-logo-step="4" aria-label="Identity and download" hidden>
+      <section data-logo-step="4" aria-label="Export" hidden>
+        {/*
+          Each field states its own limit and counts against it as you type.
+          The same bounds are enforced in `definition.ts`; showing them here
+          means a rejection is never the first time you hear about one.
+        */}
         <div class="grid max-w-xl gap-4 text-sm">
           <label class="grid gap-1">
-            Author
+            <span class="flex items-baseline justify-between gap-3">
+              Author
+              <span data-logo-count="author" class="text-xs tabular-nums text-ink-muted"></span>
+            </span>
             <input id="logo-author" type="text" maxlength={AUTHOR_MAX} class={field} />
+            <span class="text-ink-muted">
+              Optional. Up to {AUTHOR_MAX} characters.
+            </span>
           </label>
           <label class="grid gap-1">
-            Description
+            <span class="flex items-baseline justify-between gap-3">
+              Description
+              <span data-logo-count="description" class="text-xs tabular-nums text-ink-muted"
+              ></span>
+            </span>
             <input id="logo-description" type="text" maxlength={DESCRIPTION_MAX} class={field} />
+            <span class="text-ink-muted">
+              Optional. Up to {DESCRIPTION_MAX} characters.
+            </span>
           </label>
           <label class="grid gap-1">
-            Slug
-            <input id="logo-slug" type="text" maxlength={SLUG_MAX} value="my-logo" class={field} />
-            <span class="text-ink-muted">Lowercase words joined by hyphens. Names the files.</span>
+            <span class="flex items-baseline justify-between gap-3">
+              Slug
+              <span data-logo-count="slug" class="text-xs tabular-nums text-ink-muted"></span>
+            </span>
+            <input
+              id="logo-slug"
+              type="text"
+              maxlength={SLUG_MAX}
+              value="my-logo"
+              required
+              pattern={SLUG_PATTERN.source}
+              class={field}
+            />
+            <span class="text-ink-muted">
+              Required, up to {SLUG_MAX} characters. Lowercase letters and digits in
+              words joined by single hyphens — <code>sea-mark-2</code>, not{' '}
+              <code>Sea Mark</code>. Names every file in the ZIP.
+            </span>
           </label>
         </div>
 
@@ -597,28 +814,41 @@ const joinSamples = (['bevel', 'miter', 'round'] as JoinStyle[]).map((join) => {
     </div>
   </div>
 
+  {/*
+    One row per side: the name and its swatch on the first line, then opacity
+    and width on their own. Stacking them puts the swatch's right edge directly
+    above the two number inputs', so the column reads down a single edge.
+  */}
   <template id="logo-side-row-template">
-    <div
-      class="grid gap-3 py-3 sm:grid-cols-[4rem_3rem_minmax(0,1fr)_minmax(0,1fr)] sm:items-start sm:gap-4"
-      data-logo-side
-    >
-      <span data-logo-side-label class="text-sm text-ink-muted"></span>
-      <input
-        type="color"
-        data-logo-side-color
-        value="#0f172a"
-        aria-label="Side colour"
-        class="h-8 w-12 shrink-0 rounded border border-line bg-paper"
-      />
+    <div class="grid gap-2 py-3" data-logo-side>
+      <div class="flex items-center justify-between gap-2">
+        <span data-logo-side-label class="text-sm text-ink-muted"></span>
+        <input
+          type="color"
+          data-logo-side-color
+          value="#0f172a"
+          aria-label="Side colour"
+          class="h-8 w-12 shrink-0 rounded border border-line bg-paper"
+        />
+      </div>
       <NumericField
         data-logo-side-opacity
+        aria-label="Side opacity"
         label="Opacity"
         max={1}
         min={0}
         step={0.05}
         value={1}
       />
-      <NumericField data-logo-side-width label="Width" max={256} min={1} step={1} value={24} />
+      <NumericField
+        data-logo-side-width
+        aria-label="Side width"
+        label="Width"
+        max={256}
+        min={1}
+        step={1}
+        value={24}
+      />
     </div>
   </template>
 

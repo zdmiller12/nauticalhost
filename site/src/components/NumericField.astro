@@ -11,7 +11,10 @@
  *
  * The default slot sits beside the caption, which is where a `HelpTip` goes.
  * Any other attribute passes through to the number input, which is how a
- * caller tags it — `data-logo-side-width` and the like.
+ * caller tags it — `data-logo-side-width` and the like. `aria-label` is one of
+ * them: it defaults to the visible caption, and is worth overriding wherever
+ * the caption is only unambiguous next to a heading, as several "Opacity"
+ * fields on one step are.
  */
 interface Props {
   id?: string;
@@ -30,9 +33,9 @@ const { id, label, max, min, step, value, ...rest } = Astro.props;
     <span>{label}<slot /></span>
     <input
       id={id}
+      aria-label={label}
       {...rest}
       type="number"
-      aria-label={label}
       max={max}
       min={min}
       step={step}
