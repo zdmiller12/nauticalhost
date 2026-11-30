@@ -815,9 +815,9 @@ const pipelineStages = (() => {
   </div>
 
   {/*
-    One row per side: the name and its swatch on the first line, then opacity
-    and width on their own. Stacking them puts the swatch's right edge directly
-    above the two number inputs', so the column reads down a single edge.
+    Three lines per side: the name and its swatch, then opacity and width one
+    line each. Every line ends at the same right edge, so the swatch sits
+    directly above the two sliders rather than above a ragged column.
   */}
   <template id="logo-side-row-template">
     <div class="grid gap-2 py-3" data-logo-side>
@@ -832,6 +832,7 @@ const pipelineStages = (() => {
         />
       </div>
       <NumericField
+        inline
         data-logo-side-opacity
         aria-label="Side opacity"
         label="Opacity"
@@ -841,6 +842,7 @@ const pipelineStages = (() => {
         value={1}
       />
       <NumericField
+        inline
         data-logo-side-width
         aria-label="Side width"
         label="Width"

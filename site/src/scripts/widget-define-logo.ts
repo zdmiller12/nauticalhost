@@ -554,6 +554,12 @@ export function initDefineLogo(): void {
     for (const tab of document.querySelectorAll<HTMLElement>('[data-logo-tab]')) {
       tab.setAttribute('aria-current', String(Number(tab.dataset.logoTab) === currentStep));
     }
+    // There is nothing past either end of the sequence, so the control that
+    // would go there is taken away rather than left to do nothing when pressed.
+    for (const nav of document.querySelectorAll<HTMLElement>('[data-logo-nav]')) {
+      nav.hidden =
+        nav.dataset.logoNav === 'next' ? currentStep === STEP_COUNT : currentStep === 1;
+    }
   };
 
   // --- export --------------------------------------------------------------

@@ -133,6 +133,12 @@ to the number input, never the slider. Two consequences worth knowing:
 
 - A drag reports `change` on **every** move, not only on release, so previews
   track the thumb.
+- Two layouts, one DOM, differing only in which grid the wrapper uses. Stacked
+  is the default and puts the input hard against the right edge, which is what
+  lets a colour swatch above it line up. `inline` puts caption, input and
+  slider on one line, for rows that repeat — the side rows use it, and its
+  first two columns are fixed widths because each field is its own grid and
+  content-sized columns would not agree between them.
 - Anything that propagates one row's edit to others (the "same for all"
   toggles) must write the sibling controls **in place**. Re-rendering the rows
   would tear out the slider the pointer is still holding and kill the drag.

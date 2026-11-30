@@ -533,6 +533,34 @@ describe('re-checking "same for all"', () => {
   });
 });
 
+describe('stepping through', () => {
+  const nav = (direction: string): HTMLElement =>
+    document.querySelector<HTMLElement>(`[data-logo-nav="${direction}"]`)!;
+  const goTo = (step: number): void => press(`[data-logo-tab="${step}"]`);
+
+  it('offers no Back on the first step', () => {
+    expect(nav('back').hidden).toBe(true);
+    expect(nav('next').hidden).toBe(false);
+  });
+
+  it('offers both in the middle', () => {
+    goTo(2);
+    expect([nav('back').hidden, nav('next').hidden]).toEqual([false, false]);
+  });
+
+  it('offers no Continue on the last step', () => {
+    goTo(4);
+    expect(nav('next').hidden).toBe(true);
+    expect(nav('back').hidden).toBe(false);
+  });
+
+  it('brings the control back on the way out of an end', () => {
+    goTo(4);
+    goTo(3);
+    expect(nav('next').hidden).toBe(false);
+  });
+});
+
 describe('the export step', () => {
   const count = (name: string): string =>
     document.querySelector(`[data-logo-count="${name}"]`)!.textContent ?? '';
