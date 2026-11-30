@@ -5,7 +5,9 @@
  *
  * Built on `<details>` rather than a scripted popover: it opens, closes and
  * announces itself with no JavaScript at all, which matters on a page whose
- * widgets are otherwise entirely script-driven.
+ * widgets are otherwise entirely script-driven. `src/lib/help-tip.ts` adds the
+ * dismissals a bare `<details>` has no notion of — the ✕, the "Close" link,
+ * a click outside, and Escape.
  */
 interface Props {
   label: string;
@@ -13,7 +15,7 @@ interface Props {
 
 const { label } = Astro.props;
 ---
-<details class="relative ml-1 inline-block align-middle font-normal">
+<details data-help-tip class="relative ml-1 inline-block align-middle font-normal">
   <summary
     aria-label={label}
     class="inline-flex size-4 cursor-pointer list-none items-center justify-center rounded-full border border-line text-[0.625rem] leading-none text-ink-muted hover:border-clay hover:text-clay [&::-webkit-details-marker]:hidden"
@@ -28,6 +30,18 @@ const { label } = Astro.props;
     role="note"
     class="absolute left-0 top-full z-20 mt-2 w-80 rounded border border-line bg-paper p-3 text-sm text-ink shadow-lg max-sm:fixed max-sm:inset-x-4 max-sm:top-1/2 max-sm:mt-0 max-sm:w-auto max-sm:-translate-y-1/2"
   >
-    <slot />
+    <button
+      type="button"
+      data-help-close
+      aria-label={`Close: ${label}`}
+      class="absolute right-2 top-2 leading-none text-ink-muted hover:text-clay"
+      >✕</button
+    >
+    <div class="pr-5">
+      <slot />
+    </div>
+    <p class="mt-3 text-center">
+      <button type="button" data-help-close class="underline hover:text-clay">Close</button>
+    </p>
   </div>
 </details>

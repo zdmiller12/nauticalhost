@@ -1,3 +1,4 @@
+import { initHelpTips } from '../lib/help-tip';
 import { initBalanceAccounts } from './widget-balance-accounts';
 import { initDefineLogo } from './widget-define-logo';
 
@@ -43,5 +44,6 @@ if (sidebar) {
   setSidebarExpanded(sidebar, isDesktop());
 }
 
+initHelpTips(document);
 initBalanceAccounts();
 initDefineLogo();
