@@ -1,8 +1,10 @@
 import { CATALOG, MAX_PIPELINE_STEPS, findTransform, type ParamSpec, type TransformSpec } from '../lib/logo/catalog';
 import {
   DEFAULT_CANVAS_SIZE,
+  DEFAULT_CIRCUMRADIUS,
   type GeometryResult,
 } from '../lib/logo/geometry';
+import { createNumericField, linkNumericFields } from '../lib/numeric-field';
 import {
   parseDefinition,
   type LogoDefinition,
@@ -34,7 +36,6 @@ export const REQUIRED_IDS = [
   'logo-canvas-color',
   'logo-canvas-opacity',
   'logo-catalog',
-  'logo-circumradius',
   'logo-curve-resolution',
   'logo-description',
   'logo-dissolve-band',
@@ -69,6 +70,9 @@ const DEFAULT_SIDES = 6;
 /** The joins section is addressed by attribute rather than id, so it is checked separately. */
 const VERTEX_SECTION = '[data-logo-vertices]';
 
+/** The numbering diagram for the side count currently chosen. */
+const NUMBERING = '[data-logo-numbering]';
+
 export function initDefineLogo(): void {
   if (
     REQUIRED_IDS.some((id) => document.getElementById(id) === null) ||
@@ -83,7 +87,6 @@ export function initDefineLogo(): void {
   const author = input('logo-author');
   const canvasColor = input('logo-canvas-color');
   const canvasOpacity = input('logo-canvas-opacity');
-  const circumradius = input('logo-circumradius');
   const curveResolution = input('logo-curve-resolution');
   const description = input('logo-description');
   const dissolveBand = input('logo-dissolve-band');
@@ -109,6 +112,16 @@ export function initDefineLogo(): void {
   let vertexJoins: JoinStyle[] = [];
   let pipeline: TransformStep[] = [];
   let currentStep = 1;
+
+  /**
+   * The controls standing for each entry in the lists above.
+   *
+   * Held rather than looked up so that "same for all" can write the other rows
+   * in place. Re-rendering them instead would replace the very slider the
+   * pointer is still holding, and the drag would die on the first move.
+   */
+  let sideControls: { color: HTMLInputElement; opacity: HTMLInputElement; width: HTMLInputElement }[] = [];
+  let joinControls: HTMLSelectElement[] = [];
 
   const sides = (): number => Number(sidesSelect.value);
   const tolerance = (): number => Number(curveResolution.value);
@@ -139,7 +152,7 @@ export function initDefineLogo(): void {
       dissolveBand: dissolveBand.checked,
       interior: { color: interiorColor.value, opacity: Number(interiorOpacity.value) },
       shape: {
-        circumradius: Number(circumradius.value),
+        circumradius: DEFAULT_CIRCUMRADIUS,
         sideStyles: sideStyles.map((entry) => ({ ...entry })),
         sides: sides(),
         vertexJoins: [...vertexJoins],
@@ -163,7 +176,7 @@ export function initDefineLogo(): void {
 
   const geometry = (): GeometryResult<LogoGeometry> => {
     const cast = castStroke({
-      circumradius: Number(circumradius.value),
+      circumradius: DEFAULT_CIRCUMRADIUS,
       curveResolution: tolerance(),
       miterLimit: DEFAULT_MITER_LIMIT,
       sideStyles,
@@ -176,35 +189,61 @@ export function initDefineLogo(): void {
 
   // --- rendering -----------------------------------------------------------
 
+  /**
+   * Push the side model back into the controls.
+   *
+   * Setting `value` alone would leave each slider showing the old position, so
+   * the number input is told it changed; `numeric-field.ts` listens for that
+   * and moves its slider to match.
+   */
+  const showSideStyles = (): void => {
+    sideControls.forEach((controls, index) => {
+      const style = sideStyles[index];
+      controls.color.value = style.color;
+      controls.opacity.value = String(style.opacity);
+      controls.width.value = String(style.width);
+      for (const control of [controls.opacity, controls.width]) {
+        control.dispatchEvent(new Event('input'));
+      }
+    });
+  };
+
   const renderSideRows = (): void => {
     sideRows.replaceChildren();
-    sideStyles.forEach((style, index) => {
+    sideControls = sideStyles.map((style, index) => {
       const row = sideTemplate.content.firstElementChild!.cloneNode(true) as HTMLElement;
       row.querySelector('[data-logo-side-label]')!.textContent =
         sides() === 1 ? 'Edge' : `Side ${index}`;
-      const color = row.querySelector<HTMLInputElement>('[data-logo-side-color]')!;
-      const opacity = row.querySelector<HTMLInputElement>('[data-logo-side-opacity]')!;
-      const width = row.querySelector<HTMLInputElement>('[data-logo-side-width]')!;
-      color.value = style.color;
-      opacity.value = String(style.opacity);
-      width.value = String(style.width);
+      const controls = {
+        color: row.querySelector<HTMLInputElement>('[data-logo-side-color]')!,
+        opacity: row.querySelector<HTMLInputElement>('[data-logo-side-opacity]')!,
+        width: row.querySelector<HTMLInputElement>('[data-logo-side-width]')!,
+      };
+      controls.color.value = style.color;
+      controls.opacity.value = String(style.opacity);
+      controls.width.value = String(style.width);
+      // The template holds each numeric field's slider unwired, because this
+      // markup was cloned rather than built by `createNumericField`.
+      linkNumericFields(row);
 
       const apply = (): void => {
         const next: SideStyle = {
-          color: color.value,
-          opacity: Number(opacity.value),
-          width: Number(width.value),
+          color: controls.color.value,
+          opacity: Number(controls.opacity.value),
+          width: Number(controls.width.value),
         };
         // "Same for all" writes every side, which is the common case.
-        if (uniformSides.checked) sideStyles = sideStyles.map(() => ({ ...next }));
-        else sideStyles[index] = next;
-        renderSideRows();
+        if (uniformSides.checked) {
+          sideStyles = sideStyles.map(() => ({ ...next }));
+          showSideStyles();
+        } else sideStyles[index] = next;
         refresh();
       };
-      for (const control of [color, opacity, width]) {
+      for (const control of [controls.color, controls.opacity, controls.width]) {
         control.addEventListener('change', apply);
       }
       sideRows.appendChild(row);
+      return controls;
     });
   };
 
@@ -213,20 +252,29 @@ export function initDefineLogo(): void {
     // A circle has no vertices, so it has no joins to set.
     document.querySelector<HTMLElement>(VERTEX_SECTION)!.hidden = vertexJoins.length === 0;
 
-    vertexJoins.forEach((join, index) => {
+    joinControls = vertexJoins.map((join, index) => {
       const row = vertexTemplate.content.firstElementChild!.cloneNode(true) as HTMLElement;
       row.querySelector('[data-logo-vertex-label]')!.textContent = `Vertex ${index}`;
       const select = row.querySelector<HTMLSelectElement>('[data-logo-vertex-join]')!;
       select.value = join;
       select.addEventListener('change', () => {
         const next = select.value as JoinStyle;
-        if (uniformJoins.checked) vertexJoins = vertexJoins.map(() => next);
-        else vertexJoins[index] = next;
-        renderVertexRows();
+        if (uniformJoins.checked) {
+          vertexJoins = vertexJoins.map(() => next);
+          for (const control of joinControls) control.value = next;
+        } else vertexJoins[index] = next;
         refresh();
       });
       vertexRows.appendChild(row);
+      return select;
     });
+  };
+
+  /** Show the numbering diagram that matches the shape in play. */
+  const showNumbering = (): void => {
+    for (const diagram of document.querySelectorAll<HTMLElement>(NUMBERING)) {
+      diagram.hidden = Number(diagram.dataset.logoNumbering) !== sides();
+    }
   };
 
   const renderPipeline = (): void => {
@@ -262,33 +310,6 @@ export function initDefineLogo(): void {
     });
   };
 
-  const control = (param: ParamSpec): HTMLElement => {
-    if (param.kind === 'enum') {
-      const select = document.createElement('select');
-      select.className = 'rounded border border-line bg-paper px-2 py-1 text-ink';
-      for (const option of param.options!) {
-        const choice = document.createElement('option');
-        choice.textContent = option;
-        choice.value = option;
-        select.appendChild(choice);
-      }
-      // Set after appending, not via each option's `selected`: the property is
-      // only meaningful once the option is in the list.
-      select.value = String(param.default);
-      return select;
-    }
-    const field = document.createElement('input');
-    field.className = 'w-28 rounded border border-line bg-paper px-2 py-1 text-ink';
-    // The thresholds the catalog declares become the control's own limits,
-    // which is what makes the form reject nonsense before anything is built.
-    field.max = String(param.max);
-    field.min = String(param.min);
-    field.step = String(param.step);
-    field.type = 'number';
-    field.value = String(param.default);
-    return field;
-  };
-
   const renderParamForm = (spec: TransformSpec | null): void => {
     paramForm.replaceChildren();
     paramForm.hidden = spec === null;
@@ -300,15 +321,41 @@ export function initDefineLogo(): void {
     paramForm.appendChild(heading);
 
     const addControl = (parent: HTMLElement, param: ParamSpec): void => {
-      const label = document.createElement('label');
-      label.className = 'mt-2 flex items-center justify-between gap-3 text-sm';
-      const caption = document.createElement('span');
-      caption.textContent = param.label;
-      label.appendChild(caption);
-      const field = control(param);
-      field.dataset.logoParam = param.name;
-      label.appendChild(field);
-      parent.appendChild(label);
+      if (param.kind === 'enum') {
+        const label = document.createElement('label');
+        label.className = 'mt-3 flex items-center justify-between gap-3 text-sm';
+        const caption = document.createElement('span');
+        caption.textContent = param.label;
+        label.appendChild(caption);
+        const select = document.createElement('select');
+        select.className = 'rounded border border-line bg-paper px-2 py-1 text-ink';
+        select.dataset.logoParam = param.name;
+        for (const option of param.options!) {
+          const choice = document.createElement('option');
+          choice.textContent = option;
+          choice.value = option;
+          select.appendChild(choice);
+        }
+        // Set after appending, not via each option's `selected`: the property
+        // is only meaningful once the option is in the list.
+        select.value = String(param.default);
+        label.appendChild(select);
+        parent.appendChild(label);
+        return;
+      }
+      // The thresholds the catalog declares become the control's own limits.
+      // That is what makes the form reject nonsense before anything is built,
+      // and what the slider prints at either end of its track.
+      const numeric = createNumericField({
+        label: param.label,
+        max: param.max!,
+        min: param.min!,
+        step: param.step!,
+        value: Number(param.default),
+      });
+      numeric.element.classList.add('mt-3');
+      numeric.input.dataset.logoParam = param.name;
+      parent.appendChild(numeric.element);
     };
 
     for (const param of spec.params.filter((candidate) => candidate.required)) {
@@ -512,10 +559,11 @@ export function initDefineLogo(): void {
     syncLists();
     renderSideRows();
     renderVertexRows();
+    showNumbering();
     refresh();
   });
 
-  for (const field of [canvasColor, canvasOpacity, circumradius, interiorColor, interiorOpacity]) {
+  for (const field of [canvasColor, canvasOpacity, interiorColor, interiorOpacity]) {
     field.addEventListener('change', refresh);
   }
   curveResolution.addEventListener('change', refresh);
@@ -523,11 +571,16 @@ export function initDefineLogo(): void {
   for (const field of [author, description]) field.addEventListener('input', refresh);
   slug.addEventListener('input', refresh);
 
+  // The page's own numeric fields. Rows cloned from a template are wired as
+  // they are built; `querySelectorAll` does not reach inside <template>.
+  linkNumericFields(document);
+
   sidesSelect.value = String(DEFAULT_SIDES);
   syncLists();
   renderSideRows();
   renderVertexRows();
   renderPipeline();
+  showNumbering();
   showStep(1);
   refresh();
 }

@@ -1,10 +1,22 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import HelpTip from '../components/HelpTip.astro';
+import NumericField from '../components/NumericField.astro';
 import WidgetPanel from '../components/WidgetPanel.astro';
 import { DEFAULT_CURRENCY, currencyOptions } from '../lib/balance-accounts';
 import { CATALOG, type TransformSpec } from '../lib/logo/catalog';
-import { DEFAULT_CANVAS_SIZE, MAX_SIDES, MIN_POLYGON_SIDES } from '../lib/logo/geometry';
+import {
+  DEFAULT_CANVAS_SIZE,
+  DEFAULT_CIRCUMRADIUS,
+  DEFAULT_CURVE_RESOLUTION,
+  MAX_SIDES,
+  MIN_POLYGON_SIDES,
+  arcSegments,
+  flattenArc,
+  vertexAngles,
+} from '../lib/logo/geometry';
 import { AUTHOR_MAX, DESCRIPTION_MAX, SLUG_MAX } from '../lib/logo/definition';
+import { DEFAULT_MITER_LIMIT, castStroke, type JoinStyle } from '../lib/logo/stroke';
 import { WIDGETS } from '../lib/widgets';
 
 const currencies = currencyOptions();
@@ -32,24 +44,152 @@ const steps = [
 ];
 
 const field = 'rounded border border-line bg-paper px-2 py-1 text-ink';
+const swatch = 'h-8 w-12 shrink-0 rounded border border-line bg-paper';
+
+/*
+  Every diagram below is generated at build time by the same functions the
+  widget runs, so the help can never describe a shape the code does not build.
+*/
+
+// --- Side and vertex numbering, shown rather than described -----------------
+
+const DIAGRAM_SIZE = 132;
+const DIAGRAM_RADIUS = 38;
+const DIAGRAM_CENTRE = DIAGRAM_SIZE / 2;
+
+/** Diagram space is y-down and the geometry is y-up, so one flip lives here. */
+const place = (angle: number, radius: number): { x: number; y: number } => ({
+  x: DIAGRAM_CENTRE + radius * Math.cos(angle),
+  y: DIAGRAM_CENTRE - radius * Math.sin(angle),
+});
+
+const numberingDiagrams = sideOptions.map(({ value: sides }) => {
+  // A circle has one unnumbered edge and no vertices at all.
+  if (sides === 1) {
+    return {
+      outline: '',
+      sideLabels: [{ text: 'edge', x: DIAGRAM_CENTRE, y: DIAGRAM_CENTRE }],
+      sides,
+      vertexLabels: [],
+      vertices: [],
+    };
+  }
+  const angles = vertexAngles(sides);
+  const corners = angles.map((angle) => place(angle, DIAGRAM_RADIUS));
+  return {
+    outline: corners.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(' '),
+    // Side k runs from vertex k to vertex k+1, so its number belongs just
+    // inside the midpoint of that edge — inside and outside is what tells the
+    // two sets of numbers apart, rather than colour alone.
+    sideLabels: corners.map((corner, k) => {
+      const next = corners[(k + 1) % sides];
+      const midX = (corner.x + next.x) / 2;
+      const midY = (corner.y + next.y) / 2;
+      return {
+        text: String(k),
+        x: midX + (DIAGRAM_CENTRE - midX) * 0.28,
+        y: midY + (DIAGRAM_CENTRE - midY) * 0.28,
+      };
+    }),
+    sides,
+    vertexLabels: angles.map((angle, k) => ({
+      text: String(k),
+      ...place(angle, DIAGRAM_RADIUS + 13),
+    })),
+    vertices: corners,
+  };
+});
+
+// --- What curve quality costs ----------------------------------------------
+
+const SAMPLE_HEIGHT = 30;
+const SAMPLE_WIDTH = 76;
+/** A 60° slice of the real ring: shallow enough to fit, deep enough to read. */
+const SAMPLE_SWEEP = Math.PI / 3;
+
+const curveSamples = [
+  { label: 'Fine', tolerance: 0.05 },
+  { label: 'Default', tolerance: DEFAULT_CURVE_RESOLUTION },
+  { label: 'Coarse', tolerance: 4 },
+].map(({ label, tolerance }) => {
+  const segments = arcSegments(DEFAULT_CIRCUMRADIUS, SAMPLE_SWEEP, tolerance);
+  const points = flattenArc(
+    { x: 0, y: 0 },
+    Math.PI / 2 - SAMPLE_SWEEP / 2,
+    SAMPLE_SWEEP,
+    () => DEFAULT_CIRCUMRADIUS,
+    segments,
+  );
+  const left = Math.min(...points.map((point) => point.x));
+  const top = Math.max(...points.map((point) => point.y));
+  const spanX = Math.max(...points.map((point) => point.x)) - left;
+  const spanY = top - Math.min(...points.map((point) => point.y));
+  const scale = Math.min((SAMPLE_WIDTH - 4) / spanX, (SAMPLE_HEIGHT - 4) / spanY);
+  return {
+    label,
+    path: points
+      .map(
+        (point) =>
+          `${(2 + (point.x - left) * scale).toFixed(1)},${(2 + (top - point.y) * scale).toFixed(1)}`,
+      )
+      .join(' '),
+    segments,
+    tolerance,
+  };
+});
+
+// --- What the three vertex joins look like ----------------------------------
+
+const JOIN_BOX = 76;
+const JOIN_CENTRE = JOIN_BOX / 2;
+
+const joinSamples = (['bevel', 'miter', 'round'] as JoinStyle[]).map((join) => {
+  // A triangle has the sharpest corners available, so it separates the three
+  // treatments most clearly.
+  const cast = castStroke({
+    circumradius: 26,
+    curveResolution: 0.05,
+    miterLimit: DEFAULT_MITER_LIMIT,
+    sideStyles: Array.from({ length: 3 }, () => ({ color: '#000', opacity: 1, width: 11 })),
+    sides: 3,
+    vertexJoins: [join, join, join],
+  });
+  // A build-time failure here means the sample parameters went bad, which
+  // should stop the build rather than ship a blank diagram.
+  if (!cast.ok) throw new Error(`Join sample "${join}" could not be cast: ${cast.error}`);
+  const subpath = (points: { x: number; y: number }[]): string =>
+    `${points
+      .map(
+        (point, i) =>
+          `${i === 0 ? 'M' : 'L'}${(JOIN_CENTRE + point.x).toFixed(1)} ${(JOIN_CENTRE - point.y).toFixed(1)}`,
+      )
+      .join(' ')} Z`;
+  // Outer and interior in one path with the even-odd rule, which is how the
+  // real renderer draws the band too.
+  return { join, path: `${subpath(cast.value.outer.points)} ${subpath(cast.value.interior.points)}` };
+});
 ---
 <BaseLayout title="Widgets" description="Small calculation tools by Zack Miller.">
   <h1 class="text-2xl font-semibold">Widgets</h1>
   <p class="mt-2 text-ink-muted">Small, self-contained tools. Pick one to get started.</p>
 
   <div class="mt-6 md:flex md:gap-8">
-    <nav data-widget-sidebar class="md:w-56 md:shrink-0">
+    <nav data-widget-sidebar aria-label="Widgets" class="md:shrink-0">
       <button
         type="button"
         data-widget-sidebar-toggle
         aria-expanded="true"
         aria-controls="widget-list"
-        class="group flex w-full items-center justify-between gap-2 border-y border-line px-1 py-3 text-left font-medium hover:text-clay md:hidden"
+        class="group flex w-full items-center justify-between gap-2 border-y border-line px-1 py-3 text-left font-medium hover:text-clay md:w-56 md:border-t-0 aria-[expanded=false]:md:w-auto aria-[expanded=false]:md:gap-3"
       >
         Widgets
-        <span aria-hidden="true" class="text-ink-muted group-aria-expanded:rotate-180">▾</span>
+        <span
+          aria-hidden="true"
+          class="text-ink-muted transition-transform group-aria-[expanded=false]:-rotate-90"
+          >▾</span
+        >
       </button>
-      <ul id="widget-list" class="divide-y divide-line border-b border-line md:border-y">
+      <ul id="widget-list" class="divide-y divide-line border-b border-line md:w-56">
         {WIDGETS.map((widget, i) => (
           <li>
             <button
@@ -67,7 +207,7 @@ const field = 'rounded border border-line bg-paper px-2 py-1 text-ink';
       </ul>
     </nav>
 
-    <div class="mt-6 md:mt-0 md:flex-1">
+    <div class="mt-6 min-w-0 md:mt-0 md:flex-1">
   <WidgetPanel widgetId="balance-accounts">
     <div class="mt-4 flex flex-wrap gap-6 text-sm">
       <label class="flex items-center gap-2">
@@ -128,188 +268,357 @@ const field = 'rounded border border-line bg-paper px-2 py-1 text-ink';
   </WidgetPanel>
 
   <WidgetPanel widgetId="define-logo" hidden>
+    {/*
+      The preview sits above the steps rather than beside them. Pinned
+      alongside, it took a column the controls needed; and both things in this
+      strip — the preview and curve quality — belong to every step rather than
+      to any one of them.
+    */}
+    <div class="mt-4 flex flex-wrap items-start gap-6 border-b border-line pb-5">
+      <canvas
+        id="logo-preview"
+        width={DEFAULT_CANVAS_SIZE}
+        height={DEFAULT_CANVAS_SIZE}
+        class="size-40 shrink-0 rounded border border-line"
+        role="img"
+        aria-label="Logo preview"></canvas>
+      <div class="min-w-56 flex-1">
+        <NumericField
+          id="logo-curve-resolution"
+          label="Curve quality"
+          max={4}
+          min={0.05}
+          step={0.05}
+          value={DEFAULT_CURVE_RESOLUTION}
+        >
+          <HelpTip label="What curve quality does">
+            <p>
+              How far a straight segment may stray from the curve it stands in for, in
+              canvas units. Every curve in the logo — circles, round joins, rounded
+              corners — is built this way.
+            </p>
+            <ul class="mt-3 space-y-2">
+              {curveSamples.map((sample) => (
+                <li class="flex items-center gap-3">
+                  <svg
+                    width={SAMPLE_WIDTH}
+                    height={SAMPLE_HEIGHT}
+                    viewBox={`0 0 ${SAMPLE_WIDTH} ${SAMPLE_HEIGHT}`}
+                    aria-hidden="true"
+                    class="shrink-0 text-clay"
+                  >
+                    <polyline
+                      points={sample.path}
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                    />
+                  </svg>
+                  <span class="text-xs text-ink-muted">
+                    {sample.label} ({sample.tolerance}) — {sample.segments} segments
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </HelpTip>
+        </NumericField>
+        <p class="mt-2 text-sm text-ink-muted">
+          Applies to every step. Lower is smoother and makes larger files.
+        </p>
+      </div>
+    </div>
+
     <ol id="logo-steps" class="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-muted">
       {steps.map((step) => (
         <li>
-          <button type="button" data-logo-tab={step.number} class="hover:text-clay">
+          <button
+            type="button"
+            data-logo-tab={step.number}
+            class="hover:text-clay aria-current:font-medium aria-current:text-clay"
+          >
             <span aria-hidden="true">{step.number}.</span> {step.label}
           </button>
         </li>
       ))}
     </ol>
 
-    <div class="mt-4 grid gap-8 md:grid-cols-[minmax(0,1fr)_16rem]">
-      <div>
-        {/* Step 1 */}
-        <section data-logo-step="1" aria-label="Shape">
-          <label class="flex items-center gap-2 text-sm">
-            Sides
-            <select id="logo-sides" class={field}>
-              {sideOptions.map((option) => (
-                <option value={option.value} selected={option.value === 6}>{option.label}</option>
-              ))}
-            </select>
-          </label>
-          <p class="mt-3 text-sm text-ink-muted">
-            An odd number of sides puts vertex 0 at the top. An even number puts a
-            horizontal side on top. Sides and vertices both count counter-clockwise.
-          </p>
-          <label class="mt-4 flex items-center gap-2 text-sm">
-            Circumradius
-            <input id="logo-circumradius" type="number" min="8" max={DEFAULT_CANVAS_SIZE / 2}
-              step="1" value={Math.round(DEFAULT_CANVAS_SIZE * 0.4)} class={`w-24 ${field}`} />
-          </label>
-        </section>
+    <div class="mt-4">
+      {/* Step 1 */}
+      <section data-logo-step="1" aria-label="Shape">
+        <label class="flex items-center gap-2 text-sm">
+          Sides
+          <select id="logo-sides" class={field}>
+            {sideOptions.map((option) => (
+              <option value={option.value}>{option.label}</option>
+            ))}
+          </select>
+        </label>
+        <p class="mt-3 text-sm text-ink-muted">
+          A circle, or a regular polygon of up to {MAX_SIDES} sides. Colour and
+          thickness are set per side in the next step.
+        </p>
+      </section>
 
-        {/* Step 2 */}
-        <section data-logo-step="2" aria-label="Style" hidden>
-          <div class="flex flex-wrap gap-6 text-sm">
-            <label class="flex items-center gap-2">
+      {/* Step 2 */}
+      <section data-logo-step="2" aria-label="Style" hidden>
+        {/*
+          Numbering lives here, not on the shape step: it is only needed once
+          there are per-side and per-vertex values to set.
+        */}
+        <div class="flex flex-wrap items-center gap-5 rounded border border-line px-4 py-3">
+          {/*
+            Each diagram is wrapped rather than carrying `data-logo-numbering`
+            itself: `hidden` is a property of HTMLElement, not SVGElement, so
+            setting it on the <svg> would quietly do nothing in a browser.
+          */}
+          <div class="shrink-0 text-ink-muted">
+            {numberingDiagrams.map((diagram) => (
+              <div data-logo-numbering={diagram.sides} hidden>
+              <svg
+                width={DIAGRAM_SIZE}
+                height={DIAGRAM_SIZE}
+                viewBox={`0 0 ${DIAGRAM_SIZE} ${DIAGRAM_SIZE}`}
+                role="img"
+                aria-label={
+                  diagram.sides === 1
+                    ? 'A circle, whose single edge is unnumbered'
+                    : `How the ${diagram.sides} sides and vertices are numbered`
+                }
+              >
+                {diagram.sides === 1 ? (
+                  <circle
+                    cx={DIAGRAM_CENTRE}
+                    cy={DIAGRAM_CENTRE}
+                    r={DIAGRAM_RADIUS}
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                  />
+                ) : (
+                  <polygon
+                    points={diagram.outline}
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                  />
+                )}
+                {diagram.vertices.map((corner) => (
+                  <circle cx={corner.x} cy={corner.y} r="2.5" fill="currentColor" />
+                ))}
+                {diagram.sideLabels.map((label) => (
+                  <text
+                    x={label.x}
+                    y={label.y}
+                    text-anchor="middle"
+                    dominant-baseline="central"
+                    font-size="11"
+                    fill="currentColor"
+                    class="fill-clay font-medium"
+                  >
+                    {label.text}
+                  </text>
+                ))}
+                {diagram.vertexLabels.map((label) => (
+                  <text
+                    x={label.x}
+                    y={label.y}
+                    text-anchor="middle"
+                    dominant-baseline="central"
+                    font-size="10"
+                    fill="currentColor"
+                  >
+                    {label.text}
+                  </text>
+                ))}
+              </svg>
+              </div>
+            ))}
+          </div>
+          <p class="min-w-48 flex-1 text-sm text-ink-muted">
+            Side numbers sit <span class="text-clay">inside</span> the outline, vertex
+            numbers outside it. Both count counter-clockwise, and side <em>k</em> runs
+            from vertex <em>k</em> to vertex <em>k</em>+1. An odd number of sides puts
+            vertex 0 at the top; an even number lays side 0 flat across it.
+          </p>
+        </div>
+
+        <div class="mt-6 grid gap-x-8 gap-y-5 sm:grid-cols-2">
+          <div class="grid gap-2">
+            <label class="flex items-center gap-2 text-sm">
               Background
-              <input id="logo-canvas-color" type="color" value="#ffffff" class={field} />
-              <input id="logo-canvas-opacity" type="range" min="0" max="1" step="0.05" value="1"
-                aria-label="Background opacity" />
+              <input id="logo-canvas-color" type="color" value="#ffffff" class={swatch} />
             </label>
-            <label class="flex items-center gap-2">
+            <NumericField
+              id="logo-canvas-opacity"
+              label="Background opacity"
+              max={1}
+              min={0}
+              step={0.05}
+              value={1}
+            />
+          </div>
+          <div class="grid gap-2">
+            <label class="flex items-center gap-2 text-sm">
               Interior
-              <input id="logo-interior-color" type="color" value="#1e293b" class={field} />
-              <input id="logo-interior-opacity" type="range" min="0" max="1" step="0.05" value="1"
-                aria-label="Interior opacity" />
+              <input id="logo-interior-color" type="color" value="#1e293b" class={swatch} />
+            </label>
+            <NumericField
+              id="logo-interior-opacity"
+              label="Interior opacity"
+              max={1}
+              min={0}
+              step={0.05}
+              value={1}
+            />
+          </div>
+        </div>
+
+        <div class="mt-6">
+          <div class="flex items-center justify-between">
+            <h3 class="font-medium">Sides</h3>
+            <label class="flex items-center gap-2 text-sm text-ink-muted">
+              <input id="logo-uniform-sides" type="checkbox" checked /> Same for all
             </label>
           </div>
+          <div id="logo-side-rows" class="mt-2 divide-y divide-line border-y border-line"></div>
+        </div>
 
-          <div class="mt-6">
-            <div class="flex items-center justify-between">
-              <h3 class="font-medium">Sides</h3>
-              <label class="flex items-center gap-2 text-sm text-ink-muted">
-                <input id="logo-uniform-sides" type="checkbox" checked /> Same for all
-              </label>
-            </div>
-            <div id="logo-side-rows" class="mt-2 divide-y divide-line border-y border-line"></div>
-          </div>
-
-          <div class="mt-6" data-logo-vertices>
-            <div class="flex items-center justify-between">
-              <h3 class="font-medium">Vertex joins</h3>
-              <label class="flex items-center gap-2 text-sm text-ink-muted">
-                <input id="logo-uniform-joins" type="checkbox" checked /> Same for all
-              </label>
-            </div>
-            <div id="logo-vertex-rows" class="mt-2 divide-y divide-line border-y border-line"></div>
-          </div>
-        </section>
-
-        {/* Step 3 */}
-        <section data-logo-step="3" aria-label="Transform" hidden>
-          <p class="text-sm text-ink-muted">
-            <span id="logo-step-count">0</span> of 5 steps used. Each one runs on the
-            result of the last.
-          </p>
-
-          <div id="logo-catalog" class="mt-4 space-y-4">
-            {transformGroups.map((group) => (
-              <fieldset class="rounded border border-line px-3 py-2">
-                <legend class="px-1 text-sm font-medium">{group.label}</legend>
-                <ul class="divide-y divide-line">
-                  {group.specs.map((spec) => (
-                    <li class="flex items-baseline justify-between gap-3 py-1.5">
-                      <button type="button" data-logo-op={spec.id} class="text-left hover:text-clay">
-                        <span class="font-medium">{spec.name}</span>
-                        <span class="block text-sm text-ink-muted">{spec.summary}</span>
-                      </button>
-                      <a href={spec.docsUrl} target="_blank" rel="noopener noreferrer"
-                        class="shrink-0 text-sm text-ink-muted underline hover:text-clay">docs ↗</a>
+        <div class="mt-6" data-logo-vertices>
+          <div class="flex items-center justify-between">
+            <h3 class="flex items-center font-medium">
+              Vertex joins
+              <HelpTip label="What the join styles look like">
+                <p>How the band turns a corner.</p>
+                <ul class="mt-3 flex gap-2">
+                  {joinSamples.map((sample) => (
+                    <li class="flex-1 text-center">
+                      <svg
+                        width={JOIN_BOX}
+                        height={JOIN_BOX}
+                        viewBox={`0 0 ${JOIN_BOX} ${JOIN_BOX}`}
+                        aria-hidden="true"
+                        class="text-clay"
+                      >
+                        <path d={sample.path} fill="currentColor" fill-rule="evenodd" />
+                      </svg>
+                      <span class="block text-xs text-ink-muted">{sample.join}</span>
                     </li>
                   ))}
                 </ul>
-              </fieldset>
-            ))}
-          </div>
-
-          {/*
-            Parameter controls are built in script rather than cloned from a
-            template: the control a parameter needs depends on its `kind`, so one
-            static fragment cannot express a slider, a stepper and a select.
-          */}
-          <form id="logo-param-form" class="mt-4 rounded border border-line px-3 py-2" hidden></form>
-
-          <h3 class="mt-6 font-medium">Pipeline</h3>
-          <ol id="logo-pipeline" class="mt-2 divide-y divide-line border-y border-line text-sm"></ol>
-
-          <label class="mt-4 flex items-center gap-2 text-sm" data-logo-dissolve-wrap>
-            <input id="logo-dissolve-band" type="checkbox" />
-            Dissolve the band into one shape
-            <span class="text-ink-muted">— avoids seams where translucent sides overlap</span>
-          </label>
-        </section>
-
-        {/* Step 4 */}
-        <section data-logo-step="4" aria-label="Identity and download" hidden>
-          <div class="grid gap-4 text-sm">
-            <label class="grid gap-1">
-              Author
-              <input id="logo-author" type="text" maxlength={AUTHOR_MAX} class={field} />
-            </label>
-            <label class="grid gap-1">
-              Description
-              <input id="logo-description" type="text" maxlength={DESCRIPTION_MAX} class={field} />
-            </label>
-            <label class="grid gap-1">
-              Slug
-              <input id="logo-slug" type="text" maxlength={SLUG_MAX} value="my-logo" class={field} />
-              <span class="text-ink-muted">Lowercase words joined by hyphens. Names the files.</span>
+              </HelpTip>
+            </h3>
+            <label class="flex items-center gap-2 text-sm text-ink-muted">
+              <input id="logo-uniform-joins" type="checkbox" checked /> Same for all
             </label>
           </div>
+          <div id="logo-vertex-rows" class="mt-2 divide-y divide-line border-y border-line"></div>
+        </div>
+      </section>
 
-          <h3 class="mt-6 font-medium">Package contents</h3>
-          <ul id="logo-manifest" class="mt-2 max-h-48 overflow-y-auto text-sm text-ink-muted"></ul>
+      {/* Step 3 */}
+      <section data-logo-step="3" aria-label="Transform" hidden>
+        <p class="text-sm text-ink-muted">
+          <span id="logo-step-count">0</span> of 5 steps used. Each one runs on the
+          result of the last.
+        </p>
 
-          <button id="logo-download" type="button"
-            class="mt-4 rounded border border-line px-3 py-1.5 text-sm hover:text-clay disabled:opacity-50">
-            Download ZIP
-          </button>
-        </section>
-
-        <div class="mt-6 flex items-center gap-3 border-t border-line pt-4 text-sm">
-          <button type="button" data-logo-nav="back" class="rounded border border-line px-3 py-1.5 hover:text-clay disabled:opacity-50">‹ Back</button>
-          <button type="button" data-logo-nav="next" class="rounded border border-line px-3 py-1.5 hover:text-clay disabled:opacity-50">Continue ›</button>
+        <div id="logo-catalog" class="mt-4 grid gap-4 lg:grid-cols-2">
+          {transformGroups.map((group) => (
+            <fieldset class="rounded border border-line px-3 py-2">
+              <legend class="px-1 text-sm font-medium">{group.label}</legend>
+              <ul class="divide-y divide-line">
+                {group.specs.map((spec) => (
+                  <li class="flex items-baseline justify-between gap-3 py-1.5">
+                    <button type="button" data-logo-op={spec.id} class="text-left hover:text-clay">
+                      <span class="font-medium">{spec.name}</span>
+                      <span class="block text-sm text-ink-muted">{spec.summary}</span>
+                    </button>
+                    <a href={spec.docsUrl} target="_blank" rel="noopener noreferrer"
+                      class="shrink-0 text-sm text-ink-muted underline hover:text-clay">docs ↗</a>
+                  </li>
+                ))}
+              </ul>
+            </fieldset>
+          ))}
         </div>
 
-        <p id="logo-message" class="mt-4 text-sm text-ink-muted" role="status"></p>
+        {/*
+          Parameter controls are built in script rather than cloned from a
+          template: the control a parameter needs depends on its `kind`, so one
+          static fragment cannot express a numeric field and a select at once.
+        */}
+        <form id="logo-param-form" class="mt-4 max-w-md rounded border border-line px-3 py-3" hidden></form>
+
+        <h3 class="mt-6 font-medium">Pipeline</h3>
+        <ol id="logo-pipeline" class="mt-2 divide-y divide-line border-y border-line text-sm"></ol>
+
+        <label class="mt-4 flex items-center gap-2 text-sm" data-logo-dissolve-wrap>
+          <input id="logo-dissolve-band" type="checkbox" />
+          Dissolve the band into one shape
+          <span class="text-ink-muted">— avoids seams where translucent sides overlap</span>
+        </label>
+      </section>
+
+      {/* Step 4 */}
+      <section data-logo-step="4" aria-label="Identity and download" hidden>
+        <div class="grid max-w-xl gap-4 text-sm">
+          <label class="grid gap-1">
+            Author
+            <input id="logo-author" type="text" maxlength={AUTHOR_MAX} class={field} />
+          </label>
+          <label class="grid gap-1">
+            Description
+            <input id="logo-description" type="text" maxlength={DESCRIPTION_MAX} class={field} />
+          </label>
+          <label class="grid gap-1">
+            Slug
+            <input id="logo-slug" type="text" maxlength={SLUG_MAX} value="my-logo" class={field} />
+            <span class="text-ink-muted">Lowercase words joined by hyphens. Names the files.</span>
+          </label>
+        </div>
+
+        <h3 class="mt-6 font-medium">Package contents</h3>
+        <ul id="logo-manifest" class="mt-2 max-h-48 overflow-y-auto text-sm text-ink-muted"></ul>
+
+        <button id="logo-download" type="button"
+          class="mt-4 rounded border border-line px-3 py-1.5 text-sm hover:text-clay disabled:opacity-50">
+          Download ZIP
+        </button>
+      </section>
+
+      <div class="mt-6 flex items-center gap-3 border-t border-line pt-4 text-sm">
+        <button type="button" data-logo-nav="back" class="rounded border border-line px-3 py-1.5 hover:text-clay disabled:opacity-50">‹ Back</button>
+        <button type="button" data-logo-nav="next" class="rounded border border-line px-3 py-1.5 hover:text-clay disabled:opacity-50">Continue ›</button>
       </div>
 
-      {/*
-        The preview is pinned beside every step and drawn by the same renderer
-        the export uses, so what is previewed is what is downloaded.
-      */}
-      <aside class="md:sticky md:top-4 md:self-start">
-        <canvas id="logo-preview" width={DEFAULT_CANVAS_SIZE} height={DEFAULT_CANVAS_SIZE}
-          class="w-full max-w-64 rounded border border-line"
-          role="img" aria-label="Logo preview"></canvas>
-        <label class="mt-3 grid gap-1 text-sm">
-          Curve quality
-          <input id="logo-curve-resolution" type="range" min="0.05" max="4" step="0.05" value="0.25" />
-          <span class="text-ink-muted">Lower is smoother and makes larger files.</span>
-        </label>
-      </aside>
+      <p id="logo-message" class="mt-4 text-sm text-ink-muted" role="status"></p>
     </div>
   </WidgetPanel>
     </div>
   </div>
 
   <template id="logo-side-row-template">
-    <div class="flex flex-wrap items-center gap-3 py-2 text-sm" data-logo-side>
-      <span data-logo-side-label class="w-16 text-ink-muted"></span>
-      <input type="color" data-logo-side-color value="#0f172a" class="rounded border border-line bg-paper px-2 py-1" />
-      <label class="flex items-center gap-1">
-        <span class="text-ink-muted">Opacity</span>
-        <input type="range" data-logo-side-opacity min="0" max="1" step="0.05" value="1" />
-      </label>
-      <label class="flex items-center gap-1">
-        <span class="text-ink-muted">Width</span>
-        <input type="number" data-logo-side-width min="1" max="256" step="1" value="24"
-          class="w-20 rounded border border-line bg-paper px-2 py-1 text-ink" />
-      </label>
+    <div
+      class="grid gap-3 py-3 sm:grid-cols-[4rem_3rem_minmax(0,1fr)_minmax(0,1fr)] sm:items-start sm:gap-4"
+      data-logo-side
+    >
+      <span data-logo-side-label class="text-sm text-ink-muted"></span>
+      <input
+        type="color"
+        data-logo-side-color
+        value="#0f172a"
+        aria-label="Side colour"
+        class="h-8 w-12 shrink-0 rounded border border-line bg-paper"
+      />
+      <NumericField
+        data-logo-side-opacity
+        label="Opacity"
+        max={1}
+        min={0}
+        step={0.05}
+        value={1}
+      />
+      <NumericField data-logo-side-width label="Width" max={256} min={1} step={1} value={24} />
     </div>
   </template>
 
@@ -320,7 +629,7 @@ const field = 'rounded border border-line bg-paper px-2 py-1 text-ink';
         <span class="text-ink-muted">Join</span>
         <select data-logo-vertex-join class="rounded border border-line bg-paper px-2 py-1 text-ink">
           <option value="bevel">bevel</option>
-          <option value="miter" selected>miter</option>
+          <option value="miter">miter</option>
           <option value="round">round</option>
         </select>
       </label>

@@ -28,11 +28,30 @@ function fakePng(): Uint8Array {
   return png;
 }
 
+/**
+ * One numeric field, matching what `NumericField.astro` emits closely enough
+ * that `linkNumericField` has both halves to pair up.
+ */
+function numeric(tag: string, min: number, max: number, step: number, value: number): string {
+  return `
+    <div data-numeric>
+      <input type="number" ${tag} data-numeric-input
+        min="${min}" max="${max}" step="${step}" value="${value}" />
+      <span data-numeric-low></span>
+      <input type="range" data-numeric-range />
+      <span data-numeric-high></span>
+    </div>`;
+}
+
 /** Mirrors the parts of src/pages/widgets.astro this script binds to. */
 function renderMarkup(): void {
   const operations = CATALOG.map(
     (spec) => `<button type="button" data-logo-op="${spec.id}">${spec.name}</button>`,
   ).join('');
+
+  const numbering = [1, 3, 4, 5, 6, 7, 8]
+    .map((n) => `<div data-logo-numbering="${n}" hidden><svg></svg></div>`)
+    .join('');
 
   document.body.innerHTML = `
     <section data-widget-panel="define-logo">
@@ -44,14 +63,14 @@ function renderMarkup(): void {
         <select id="logo-sides">
           ${[1, 3, 4, 5, 6, 7, 8].map((n) => `<option value="${n}"${n === 6 ? ' selected' : ''}>${n}</option>`).join('')}
         </select>
-        <input id="logo-circumradius" type="number" value="410" />
       </section>
 
       <section data-logo-step="2" hidden>
+        ${numbering}
         <input id="logo-canvas-color" type="color" value="#ffffff" />
-        <input id="logo-canvas-opacity" type="range" min="0" max="1" step="0.05" value="1" />
+        ${numeric('id="logo-canvas-opacity"', 0, 1, 0.05, 1)}
         <input id="logo-interior-color" type="color" value="#1e293b" />
-        <input id="logo-interior-opacity" type="range" min="0" max="1" step="0.05" value="1" />
+        ${numeric('id="logo-interior-opacity"', 0, 1, 0.05, 1)}
         <input id="logo-uniform-sides" type="checkbox" checked />
         <div id="logo-side-rows"></div>
         <div data-logo-vertices>
@@ -81,15 +100,15 @@ function renderMarkup(): void {
       <p id="logo-message"></p>
 
       <canvas id="logo-preview" width="1024" height="1024"></canvas>
-      <input id="logo-curve-resolution" type="range" min="0.05" max="4" step="0.05" value="0.25" />
+      ${numeric('id="logo-curve-resolution"', 0.05, 4, 0.05, 0.25)}
     </section>
 
     <template id="logo-side-row-template">
       <div data-logo-side>
         <span data-logo-side-label></span>
         <input type="color" data-logo-side-color value="#0f172a" />
-        <input type="range" data-logo-side-opacity min="0" max="1" step="0.05" value="1" />
-        <input type="number" data-logo-side-width min="1" max="256" step="1" value="24" />
+        ${numeric('data-logo-side-opacity', 0, 1, 0.05, 1)}
+        ${numeric('data-logo-side-width', 1, 256, 1, 24)}
       </div>
     </template>
 
@@ -249,6 +268,98 @@ describe('shape step', () => {
     for (const row of sideRows()) {
       expect(row.querySelector<HTMLInputElement>('[data-logo-side-width]')!.value).toBe('30');
     }
+  });
+});
+
+describe('the numbering diagram', () => {
+  const shown = (): string[] =>
+    Array.from(document.querySelectorAll<HTMLElement>('[data-logo-numbering]'))
+      .filter((diagram) => !diagram.hidden)
+      .map((diagram) => diagram.dataset.logoNumbering!);
+
+  it('shows the one matching the opening shape', () => {
+    expect(shown()).toEqual(['6']);
+  });
+
+  it('hangs the toggle on an HTML element rather than the <svg> itself', () => {
+    // `hidden` is a property of HTMLElement, not SVGElement. Setting it on an
+    // <svg> writes a plain JS property and leaves the diagram hidden forever —
+    // which happy-dom does not reproduce, so only this assertion catches it.
+    for (const diagram of document.querySelectorAll('[data-logo-numbering]')) {
+      expect(diagram).toBeInstanceOf(HTMLElement);
+    }
+  });
+
+  it('follows the side count', () => {
+    el<HTMLSelectElement>('logo-sides').value = '5';
+    change(el('logo-sides'));
+    expect(shown()).toEqual(['5']);
+  });
+
+  it('shows the circle, which numbers nothing', () => {
+    el<HTMLSelectElement>('logo-sides').value = '1';
+    change(el('logo-sides'));
+    expect(shown()).toEqual(['1']);
+  });
+});
+
+describe('the paired numeric controls', () => {
+  const sideField = (tag: string): { input: HTMLInputElement; range: HTMLInputElement } => {
+    const wrapper = sideRows()[0]
+      .querySelector(`[${tag}]`)!
+      .closest('[data-numeric]')!;
+    return {
+      input: wrapper.querySelector<HTMLInputElement>('[data-numeric-input]')!,
+      range: wrapper.querySelector<HTMLInputElement>('[data-numeric-range]')!,
+    };
+  };
+
+  it('gives a cloned side row a working slider', () => {
+    const { input, range } = sideField('data-logo-side-width');
+    expect([range.min, range.max, range.value]).toEqual(['1', '256', '24']);
+
+    range.value = '40';
+    range.dispatchEvent(new Event('input'));
+    expect(input.value).toBe('40');
+  });
+
+  it('redraws while a slider is being dragged', () => {
+    const { range } = sideField('data-logo-side-width');
+    drawCalls.length = 0;
+
+    range.value = '40';
+    range.dispatchEvent(new Event('input'));
+    expect(drawCalls).toContain('fill');
+  });
+
+  it('survives a drag, because propagating an edit does not rebuild the rows', () => {
+    const first = sideRows()[0];
+    const { range } = sideField('data-logo-side-width');
+
+    // "Same for all" writes the other rows; replacing them instead would tear
+    // this very slider out of the document mid-drag.
+    range.value = '40';
+    range.dispatchEvent(new Event('input'));
+
+    expect(sideRows()[0]).toBe(first);
+    expect(range.isConnected).toBe(true);
+  });
+
+  it('moves the sliders of the sides an edit propagates to', () => {
+    const { range } = sideField('data-logo-side-width');
+    range.value = '40';
+    range.dispatchEvent(new Event('input'));
+
+    const others = sideRows()
+      .slice(1)
+      .map(
+        (row) =>
+          row
+            .querySelector('[data-logo-side-width]')!
+            .closest('[data-numeric]')!
+            .querySelector<HTMLInputElement>('[data-numeric-range]')!.value,
+      );
+    expect(others).toEqual(['40', '40', '40', '40', '40']);
   });
 });
 

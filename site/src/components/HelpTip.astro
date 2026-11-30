@@ -1,0 +1,33 @@
+---
+/**
+ * A question mark that opens a short explanation next to the control it
+ * belongs to.
+ *
+ * Built on `<details>` rather than a scripted popover: it opens, closes and
+ * announces itself with no JavaScript at all, which matters on a page whose
+ * widgets are otherwise entirely script-driven.
+ */
+interface Props {
+  label: string;
+}
+
+const { label } = Astro.props;
+---
+<details class="relative ml-1 inline-block align-middle font-normal">
+  <summary
+    aria-label={label}
+    class="inline-flex size-4 cursor-pointer list-none items-center justify-center rounded-full border border-line text-[0.625rem] leading-none text-ink-muted hover:border-clay hover:text-clay [&::-webkit-details-marker]:hidden"
+    >?</summary
+  >
+  {/*
+    Anchored under the marker on a wide screen. On a narrow one it is pinned
+    to the viewport instead: a 20rem panel hanging off a marker two thirds of
+    the way across a phone would run off the edge.
+  */}
+  <div
+    role="note"
+    class="absolute left-0 top-full z-20 mt-2 w-80 rounded border border-line bg-paper p-3 text-sm text-ink shadow-lg max-sm:fixed max-sm:inset-x-4 max-sm:top-1/2 max-sm:mt-0 max-sm:w-auto max-sm:-translate-y-1/2"
+  >
+    <slot />
+  </div>
+</details>

@@ -27,6 +27,15 @@ export interface Ring {
 export type GeometryResult<T> = { ok: true; value: T } | { ok: false; error: string };
 
 export const DEFAULT_CANVAS_SIZE = 1024;
+/**
+ * How much of the canvas the mark spans, as a radius.
+ *
+ * Fixed rather than offered as a control: a logo is rasterized into whatever
+ * box it lands in, so its size relative to its own frame is a property of the
+ * export, not a choice. Holding it constant also makes side widths — which are
+ * absolute — mean the same thing from one logo to the next.
+ */
+export const DEFAULT_CIRCUMRADIUS = DEFAULT_CANVAS_SIZE * 0.4;
 export const DEFAULT_CURVE_RESOLUTION = 0.25;
 export const MAX_SIDES = 8;
 export const MIN_POLYGON_SIDES = 3;
