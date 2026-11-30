@@ -1,4 +1,5 @@
 import { initBalanceAccounts } from './widget-balance-accounts';
+import { initDefineLogo } from './widget-define-logo';
 
 /**
  * Entry point for the Widgets space: panel switching, then one init call per
@@ -23,3 +24,4 @@ for (const card of cards) {
 }
 
 initBalanceAccounts();
+initDefineLogo();
