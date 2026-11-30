@@ -309,6 +309,19 @@ describe('isConvex', () => {
     ).toBe(true);
   });
 
+  it('tolerates a point split onto the middle of an edge', () => {
+    // A split join leaves three all-but-collinear points whose cross product is
+    // rounding noise of either sign. Treating that as a reversal would make the
+    // convexity tripwire fire on arithmetic rather than on geometry.
+    const a = { x: 1 / 3, y: 100 / 7 };
+    const b = { x: 200 / 3, y: 900 / 7 };
+    expect(
+      isConvex({
+        points: [a, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, b, { x: 200, y: -50 }],
+      }),
+    ).toBe(true);
+  });
+
   it('rejects a ring with fewer than three points', () => {
     expect(isConvex({ points: [] })).toBe(false);
     expect(isConvex({ points: [{ x: 0, y: 0 }, { x: 1, y: 1 }] })).toBe(false);

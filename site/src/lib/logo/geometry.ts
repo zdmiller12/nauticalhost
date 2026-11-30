@@ -35,6 +35,12 @@ export const MIN_POLYGON_SIDES = 3;
 const PARALLEL_EPSILON = 1e-12;
 
 /**
+ * Turns shallower than this count as collinear in `isConvex`. Expressed as the
+ * sine of the turn angle, so it is scale-free: roughly a thousandth of a degree.
+ */
+const COLLINEAR_SINE = 1e-9;
+
+/**
  * Ceiling on the segments any single arc is flattened into. Bounds the size of
  * every exported file no matter how tight a tolerance the caller asks for.
  */
@@ -174,6 +180,13 @@ export function ringArea(ring: Ring): number {
  *
  * This is the tripwire for the pipeline's convexity invariant — see
  * `transform.ts` for why that invariant is load-bearing.
+ *
+ * The comparison is against a *relative* threshold, not zero. Dividing the
+ * cross product by both edge lengths turns it into the sine of the turn angle,
+ * so `COLLINEAR_SINE` is an angular tolerance that behaves the same at any
+ * coordinate scale. Exact zero would be useless here: rings legitimately carry
+ * collinear points — a split join, a simplified edge — and in floating point
+ * those produce noise of either sign, which a zero test reads as a reversal.
  */
 export function isConvex(ring: Ring): boolean {
   const { points } = ring;
@@ -184,7 +197,8 @@ export function isConvex(ring: Ring): boolean {
     const b = points[(i + 1) % points.length];
     const c = points[(i + 2) % points.length];
     const cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
-    if (cross === 0) continue;
+    const scale = Math.hypot(b.x - a.x, b.y - a.y) * Math.hypot(c.x - b.x, c.y - b.y);
+    if (Math.abs(cross) <= COLLINEAR_SINE * scale) continue;
     const current = Math.sign(cross);
     if (sign === 0) sign = current;
     else if (current !== sign) return false;
