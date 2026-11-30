@@ -37,26 +37,37 @@ const field = 'rounded border border-line bg-paper px-2 py-1 text-ink';
   <h1 class="text-2xl font-semibold">Widgets</h1>
   <p class="mt-2 text-ink-muted">Small, self-contained tools. Pick one to get started.</p>
 
-  <ul class="mt-6 divide-y divide-line border-y border-line">
-    {WIDGETS.map((widget, i) => (
-      <li>
-        <button
-          type="button"
-          data-widget-card={widget.id}
-          aria-expanded={i === 0 ? 'true' : 'false'}
-          aria-controls={`widget-panel-${widget.id}`}
-          class="flex w-full items-center justify-between gap-4 px-1 py-3 text-left hover:text-clay"
-        >
-          <span class="font-medium">{widget.name}</span>
-          <span data-widget-chevron aria-hidden="true" class="text-ink-muted">▸</span>
-        </button>
-        <p data-widget-summary={widget.id} class="px-1 pb-3 text-sm text-ink-muted" hidden={i !== 0}>
-          {widget.summary}
-        </p>
-      </li>
-    ))}
-  </ul>
+  <div class="mt-6 md:flex md:gap-8">
+    <nav data-widget-sidebar class="md:w-56 md:shrink-0">
+      <button
+        type="button"
+        data-widget-sidebar-toggle
+        aria-expanded="true"
+        aria-controls="widget-list"
+        class="group flex w-full items-center justify-between gap-2 border-y border-line px-1 py-3 text-left font-medium hover:text-clay md:hidden"
+      >
+        Widgets
+        <span aria-hidden="true" class="text-ink-muted group-aria-expanded:rotate-180">▾</span>
+      </button>
+      <ul id="widget-list" class="divide-y divide-line border-b border-line md:border-y">
+        {WIDGETS.map((widget, i) => (
+          <li>
+            <button
+              type="button"
+              data-widget-card={widget.id}
+              aria-current={i === 0 ? 'true' : 'false'}
+              aria-controls={`widget-panel-${widget.id}`}
+              title={widget.summary}
+              class="block w-full border-l-2 border-transparent px-3 py-3 text-left hover:text-clay aria-current:border-clay aria-current:bg-line/25 aria-current:font-medium aria-current:text-clay"
+            >
+              {widget.name}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </nav>
 
+    <div class="mt-6 md:mt-0 md:flex-1">
   <WidgetPanel widgetId="balance-accounts">
     <div class="mt-4 flex flex-wrap gap-6 text-sm">
       <label class="flex items-center gap-2">
@@ -283,6 +294,8 @@ const field = 'rounded border border-line bg-paper px-2 py-1 text-ink';
       </aside>
     </div>
   </WidgetPanel>
+    </div>
+  </div>
 
   <template id="logo-side-row-template">
     <div class="flex flex-wrap items-center gap-3 py-2 text-sm" data-logo-side>

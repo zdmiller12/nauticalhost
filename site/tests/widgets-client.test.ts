@@ -1,25 +1,30 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
+// Stubs matchMedia so tests can pick desktop or mobile deterministically,
+// independent of whatever happy-dom's default viewport happens to report.
+function stubMatchMedia(matches: boolean): void {
+  window.matchMedia = vi.fn().mockReturnValue({ matches } as MediaQueryList);
+}
+
 // Mirrors the parts of src/pages/widgets.astro the client script binds to.
 function renderMarkup(): void {
   document.body.innerHTML = `
-    <ul>
-      <li>
-        <button type="button" data-widget-card="balance-accounts" aria-expanded="true"
-                aria-controls="widget-panel-balance-accounts">Balance Accounts
-          <span data-widget-chevron>&#9656;</span>
-        </button>
-        <p data-widget-summary="balance-accounts">Distribute a sum.</p>
-      </li>
-      <li>
-        <button type="button" data-widget-card="other" aria-expanded="false"
-                aria-controls="widget-panel-other">Other
-          <span data-widget-chevron>&#9656;</span>
-        </button>
-        <p data-widget-summary="other" hidden>Something else.</p>
-      </li>
-    </ul>
+    <nav>
+      <button type="button" data-widget-sidebar-toggle aria-expanded="true" aria-controls="widget-list">
+        Widgets
+      </button>
+      <ul id="widget-list">
+        <li>
+          <button type="button" data-widget-card="balance-accounts" aria-current="true"
+                  aria-controls="widget-panel-balance-accounts">Balance Accounts</button>
+        </li>
+        <li>
+          <button type="button" data-widget-card="other" aria-current="false"
+                  aria-controls="widget-panel-other">Other</button>
+        </li>
+      </ul>
+    </nav>
     <section id="widget-panel-balance-accounts" data-widget-panel="balance-accounts">
       <select id="currency">
         <option value="USD" selected>USD</option>
@@ -82,6 +87,7 @@ function addAccount(): void {
 
 describe('widgets-client', () => {
   beforeEach(async () => {
+    stubMatchMedia(true);
     renderMarkup();
     await loadModule();
   });
@@ -224,19 +230,47 @@ describe('widgets-client', () => {
     otherCard.dispatchEvent(new Event('click', { bubbles: true }));
     expect(document.getElementById('widget-panel-other')!.hidden).toBe(false);
     expect(document.getElementById('widget-panel-balance-accounts')!.hidden).toBe(true);
-    expect(otherCard.getAttribute('aria-expanded')).toBe('true');
+    expect(otherCard.getAttribute('aria-current')).toBe('true');
     expect(
-      document.querySelector('[data-widget-card="balance-accounts"]')!.getAttribute('aria-expanded'),
+      document.querySelector('[data-widget-card="balance-accounts"]')!.getAttribute('aria-current'),
     ).toBe('false');
   });
 
-  it('reveals the selected widget summary and collapses the previous one', () => {
+  it('leaves the sidebar list expanded after a selection on desktop', () => {
     const otherCard = document.querySelector('[data-widget-card="other"]') as HTMLButtonElement;
     otherCard.dispatchEvent(new Event('click', { bubbles: true }));
-    expect((document.querySelector('[data-widget-summary="other"]') as HTMLElement).hidden).toBe(false);
+    expect(document.getElementById('widget-list')!.hidden).toBe(false);
+  });
+
+  it('collapses the sidebar list after a selection on mobile', async () => {
+    stubMatchMedia(false);
+    renderMarkup();
+    await loadModule();
+    const otherCard = document.querySelector('[data-widget-card="other"]') as HTMLButtonElement;
+    otherCard.dispatchEvent(new Event('click', { bubbles: true }));
+    expect(document.getElementById('widget-list')!.hidden).toBe(true);
+  });
+
+  it('starts with the sidebar list collapsed on mobile', async () => {
+    stubMatchMedia(false);
+    renderMarkup();
+    await loadModule();
+    expect(document.getElementById('widget-list')!.hidden).toBe(true);
     expect(
-      (document.querySelector('[data-widget-summary="balance-accounts"]') as HTMLElement).hidden,
-    ).toBe(true);
+      document.querySelector('[data-widget-sidebar-toggle]')!.getAttribute('aria-expanded'),
+    ).toBe('false');
+  });
+
+  it('toggles the sidebar list open and shut via the toggle button', () => {
+    const toggle = document.querySelector('[data-widget-sidebar-toggle]') as HTMLButtonElement;
+    const list = document.getElementById('widget-list')!;
+    expect(list.hidden).toBe(false);
+    toggle.dispatchEvent(new Event('click', { bubbles: true }));
+    expect(list.hidden).toBe(true);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    toggle.dispatchEvent(new Event('click', { bubbles: true }));
+    expect(list.hidden).toBe(false);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
   });
 
   it('does nothing when the widgets markup is absent', async () => {
