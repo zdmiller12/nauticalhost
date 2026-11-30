@@ -2,9 +2,36 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import WidgetPanel from '../components/WidgetPanel.astro';
 import { DEFAULT_CURRENCY, currencyOptions } from '../lib/balance-accounts';
+import { CATALOG, type TransformSpec } from '../lib/logo/catalog';
+import { DEFAULT_CANVAS_SIZE, MAX_SIDES, MIN_POLYGON_SIDES } from '../lib/logo/geometry';
+import { AUTHOR_MAX, DESCRIPTION_MAX, SLUG_MAX } from '../lib/logo/definition';
 import { WIDGETS } from '../lib/widgets';
 
 const currencies = currencyOptions();
+
+// The transformation list is rendered from the catalog, so adding an operation
+// needs no markup change — the same registry discipline as WIDGETS itself.
+const transformGroups: { label: string; specs: TransformSpec[] }[] = [
+  { label: 'Affine', specs: CATALOG.filter((spec) => spec.group === 'affine') },
+  { label: 'Shape and GIS', specs: CATALOG.filter((spec) => spec.group === 'shape') },
+];
+
+const sideOptions = [
+  { label: 'Circle', value: 1 },
+  ...Array.from({ length: MAX_SIDES - MIN_POLYGON_SIDES + 1 }, (_, i) => {
+    const sides = MIN_POLYGON_SIDES + i;
+    return { label: `${sides} sides`, value: sides };
+  }),
+];
+
+const steps = [
+  { label: 'Shape', number: 1 },
+  { label: 'Style', number: 2 },
+  { label: 'Transform', number: 3 },
+  { label: 'Identity and download', number: 4 },
+];
+
+const field = 'rounded border border-line bg-paper px-2 py-1 text-ink';
 ---
 <BaseLayout title="Widgets" description="Small calculation tools by Zack Miller.">
   <h1 class="text-2xl font-semibold">Widgets</h1>
@@ -88,6 +115,204 @@ const currencies = currencyOptions();
 
     <p id="balance-message" class="mt-4 text-sm text-ink-muted" role="status"></p>
   </WidgetPanel>
+
+  <WidgetPanel widgetId="define-logo" hidden>
+    <ol id="logo-steps" class="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-muted">
+      {steps.map((step) => (
+        <li>
+          <button type="button" data-logo-tab={step.number} class="hover:text-clay">
+            <span aria-hidden="true">{step.number}.</span> {step.label}
+          </button>
+        </li>
+      ))}
+    </ol>
+
+    <div class="mt-4 grid gap-8 md:grid-cols-[minmax(0,1fr)_16rem]">
+      <div>
+        {/* Step 1 */}
+        <section data-logo-step="1" aria-label="Shape">
+          <label class="flex items-center gap-2 text-sm">
+            Sides
+            <select id="logo-sides" class={field}>
+              {sideOptions.map((option) => (
+                <option value={option.value} selected={option.value === 6}>{option.label}</option>
+              ))}
+            </select>
+          </label>
+          <p class="mt-3 text-sm text-ink-muted">
+            An odd number of sides puts vertex 0 at the top. An even number puts a
+            horizontal side on top. Sides and vertices both count counter-clockwise.
+          </p>
+          <label class="mt-4 flex items-center gap-2 text-sm">
+            Circumradius
+            <input id="logo-circumradius" type="number" min="8" max={DEFAULT_CANVAS_SIZE / 2}
+              step="1" value={Math.round(DEFAULT_CANVAS_SIZE * 0.4)} class={`w-24 ${field}`} />
+          </label>
+        </section>
+
+        {/* Step 2 */}
+        <section data-logo-step="2" aria-label="Style" hidden>
+          <div class="flex flex-wrap gap-6 text-sm">
+            <label class="flex items-center gap-2">
+              Background
+              <input id="logo-canvas-color" type="color" value="#ffffff" class={field} />
+              <input id="logo-canvas-opacity" type="range" min="0" max="1" step="0.05" value="1"
+                aria-label="Background opacity" />
+            </label>
+            <label class="flex items-center gap-2">
+              Interior
+              <input id="logo-interior-color" type="color" value="#1e293b" class={field} />
+              <input id="logo-interior-opacity" type="range" min="0" max="1" step="0.05" value="1"
+                aria-label="Interior opacity" />
+            </label>
+          </div>
+
+          <div class="mt-6">
+            <div class="flex items-center justify-between">
+              <h3 class="font-medium">Sides</h3>
+              <label class="flex items-center gap-2 text-sm text-ink-muted">
+                <input id="logo-uniform-sides" type="checkbox" checked /> Same for all
+              </label>
+            </div>
+            <div id="logo-side-rows" class="mt-2 divide-y divide-line border-y border-line"></div>
+          </div>
+
+          <div class="mt-6" data-logo-vertices>
+            <div class="flex items-center justify-between">
+              <h3 class="font-medium">Vertex joins</h3>
+              <label class="flex items-center gap-2 text-sm text-ink-muted">
+                <input id="logo-uniform-joins" type="checkbox" checked /> Same for all
+              </label>
+            </div>
+            <div id="logo-vertex-rows" class="mt-2 divide-y divide-line border-y border-line"></div>
+          </div>
+        </section>
+
+        {/* Step 3 */}
+        <section data-logo-step="3" aria-label="Transform" hidden>
+          <p class="text-sm text-ink-muted">
+            <span id="logo-step-count">0</span> of 5 steps used. Each one runs on the
+            result of the last.
+          </p>
+
+          <div id="logo-catalog" class="mt-4 space-y-4">
+            {transformGroups.map((group) => (
+              <fieldset class="rounded border border-line px-3 py-2">
+                <legend class="px-1 text-sm font-medium">{group.label}</legend>
+                <ul class="divide-y divide-line">
+                  {group.specs.map((spec) => (
+                    <li class="flex items-baseline justify-between gap-3 py-1.5">
+                      <button type="button" data-logo-op={spec.id} class="text-left hover:text-clay">
+                        <span class="font-medium">{spec.name}</span>
+                        <span class="block text-sm text-ink-muted">{spec.summary}</span>
+                      </button>
+                      <a href={spec.docsUrl} target="_blank" rel="noopener noreferrer"
+                        class="shrink-0 text-sm text-ink-muted underline hover:text-clay">docs ↗</a>
+                    </li>
+                  ))}
+                </ul>
+              </fieldset>
+            ))}
+          </div>
+
+          {/*
+            Parameter controls are built in script rather than cloned from a
+            template: the control a parameter needs depends on its `kind`, so one
+            static fragment cannot express a slider, a stepper and a select.
+          */}
+          <form id="logo-param-form" class="mt-4 rounded border border-line px-3 py-2" hidden></form>
+
+          <h3 class="mt-6 font-medium">Pipeline</h3>
+          <ol id="logo-pipeline" class="mt-2 divide-y divide-line border-y border-line text-sm"></ol>
+
+          <label class="mt-4 flex items-center gap-2 text-sm" data-logo-dissolve-wrap>
+            <input id="logo-dissolve-band" type="checkbox" />
+            Dissolve the band into one shape
+            <span class="text-ink-muted">— avoids seams where translucent sides overlap</span>
+          </label>
+        </section>
+
+        {/* Step 4 */}
+        <section data-logo-step="4" aria-label="Identity and download" hidden>
+          <div class="grid gap-4 text-sm">
+            <label class="grid gap-1">
+              Author
+              <input id="logo-author" type="text" maxlength={AUTHOR_MAX} class={field} />
+            </label>
+            <label class="grid gap-1">
+              Description
+              <input id="logo-description" type="text" maxlength={DESCRIPTION_MAX} class={field} />
+            </label>
+            <label class="grid gap-1">
+              Slug
+              <input id="logo-slug" type="text" maxlength={SLUG_MAX} value="my-logo" class={field} />
+              <span class="text-ink-muted">Lowercase words joined by hyphens. Names the files.</span>
+            </label>
+          </div>
+
+          <h3 class="mt-6 font-medium">Package contents</h3>
+          <ul id="logo-manifest" class="mt-2 max-h-48 overflow-y-auto text-sm text-ink-muted"></ul>
+
+          <button id="logo-download" type="button"
+            class="mt-4 rounded border border-line px-3 py-1.5 text-sm hover:text-clay disabled:opacity-50">
+            Download ZIP
+          </button>
+        </section>
+
+        <div class="mt-6 flex items-center gap-3 border-t border-line pt-4 text-sm">
+          <button type="button" data-logo-nav="back" class="rounded border border-line px-3 py-1.5 hover:text-clay disabled:opacity-50">‹ Back</button>
+          <button type="button" data-logo-nav="next" class="rounded border border-line px-3 py-1.5 hover:text-clay disabled:opacity-50">Continue ›</button>
+        </div>
+
+        <p id="logo-message" class="mt-4 text-sm text-ink-muted" role="status"></p>
+      </div>
+
+      {/*
+        The preview is pinned beside every step and drawn by the same renderer
+        the export uses, so what is previewed is what is downloaded.
+      */}
+      <aside class="md:sticky md:top-4 md:self-start">
+        <canvas id="logo-preview" width={DEFAULT_CANVAS_SIZE} height={DEFAULT_CANVAS_SIZE}
+          class="w-full max-w-64 rounded border border-line"
+          role="img" aria-label="Logo preview"></canvas>
+        <label class="mt-3 grid gap-1 text-sm">
+          Curve quality
+          <input id="logo-curve-resolution" type="range" min="0.05" max="4" step="0.05" value="0.25" />
+          <span class="text-ink-muted">Lower is smoother and makes larger files.</span>
+        </label>
+      </aside>
+    </div>
+  </WidgetPanel>
+
+  <template id="logo-side-row-template">
+    <div class="flex flex-wrap items-center gap-3 py-2 text-sm" data-logo-side>
+      <span data-logo-side-label class="w-16 text-ink-muted"></span>
+      <input type="color" data-logo-side-color value="#0f172a" class="rounded border border-line bg-paper px-2 py-1" />
+      <label class="flex items-center gap-1">
+        <span class="text-ink-muted">Opacity</span>
+        <input type="range" data-logo-side-opacity min="0" max="1" step="0.05" value="1" />
+      </label>
+      <label class="flex items-center gap-1">
+        <span class="text-ink-muted">Width</span>
+        <input type="number" data-logo-side-width min="1" max="256" step="1" value="24"
+          class="w-20 rounded border border-line bg-paper px-2 py-1 text-ink" />
+      </label>
+    </div>
+  </template>
+
+  <template id="logo-vertex-row-template">
+    <div class="flex flex-wrap items-center gap-3 py-2 text-sm" data-logo-vertex>
+      <span data-logo-vertex-label class="w-16 text-ink-muted"></span>
+      <label class="flex items-center gap-1">
+        <span class="text-ink-muted">Join</span>
+        <select data-logo-vertex-join class="rounded border border-line bg-paper px-2 py-1 text-ink">
+          <option value="bevel">bevel</option>
+          <option value="miter" selected>miter</option>
+          <option value="round">round</option>
+        </select>
+      </label>
+    </div>
+  </template>
 
   <!--
     The row is wrapped in a table so the fragment parses as a real <tr>: a bare
