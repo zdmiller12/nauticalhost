@@ -25,12 +25,18 @@ export interface ParamSpec {
 }
 
 export interface TransformSpec {
+  /** Parameters for the built-in before/after diagram. Merged over defaults. */
+  demo: Record<string, number | string>;
+  /** Side count the diagram is drawn on, when 6 would not show the effect. */
+  demoSides?: number;
   docsUrl: string;
   group: 'affine' | 'shape';
   id: string;
   name: string;
   params: ParamSpec[];
   summary: string;
+  /** When and why to reach for it, shown beside the diagram. */
+  whenToUse: string;
 }
 
 /** The feature request's cap on pipeline length. */
@@ -54,6 +60,7 @@ const origin = (axis: 'X' | 'Y'): ParamSpec => ({
 
 export const CATALOG: TransformSpec[] = [
   {
+    demo: { dx: 170, dy: -120 },
     docsUrl: `${MDN}/translate`,
     group: 'affine',
     id: 'translate',
@@ -81,8 +88,11 @@ export const CATALOG: TransformSpec[] = [
       },
     ],
     summary: 'Slide the shape across the canvas without changing its size.',
+    whenToUse:
+      'Nudging the mark off-centre so it sits well inside a square favicon, or setting up a later rotate about the canvas origin.',
   },
   {
+    demo: { degrees: 24 },
     docsUrl: `${MDN}/rotate`,
     group: 'affine',
     id: 'rotate',
@@ -102,8 +112,11 @@ export const CATALOG: TransformSpec[] = [
       origin('Y'),
     ],
     summary: 'Turn the shape about a point. Counter-clockwise is positive.',
+    whenToUse:
+      'Standing a flat-topped polygon on a point, or tilting the whole mark. Rotating about a point other than the centre swings the shape around that point.',
   },
   {
+    demo: { sx: 1.5, sy: 0.72 },
     docsUrl: `${MDN}/scale`,
     group: 'affine',
     id: 'scale',
@@ -133,8 +146,11 @@ export const CATALOG: TransformSpec[] = [
       origin('Y'),
     ],
     summary: 'Grow or shrink the shape. Unequal factors make the band thicker on one axis.',
+    whenToUse:
+      'Flattening or stretching the mark. Unequal factors stretch the band too, so sides facing the stretched axis come out thicker.',
   },
   {
+    demo: { axis: 'line', degrees: 30 },
     docsUrl: 'https://en.wikipedia.org/wiki/Reflection_(mathematics)',
     group: 'affine',
     id: 'reflect',
@@ -160,8 +176,11 @@ export const CATALOG: TransformSpec[] = [
       },
     ],
     summary: 'Mirror the shape across an axis, or across a line at any angle through the centre.',
+    whenToUse:
+      'Mirroring an asymmetric mark, or flipping one built the wrong way round. On a shape already symmetric about the chosen line, nothing moves.',
   },
   {
+    demo: { ax: 0.55 },
     docsUrl: `${MDN}/skew`,
     group: 'affine',
     id: 'shear',
@@ -189,8 +208,11 @@ export const CATALOG: TransformSpec[] = [
       },
     ],
     summary: 'Slant the shape, turning squares into parallelograms while preserving area.',
+    whenToUse:
+      'Italicising the mark. Area is preserved, so the shape leans without appearing to grow.',
   },
   {
+    demo: { distance: 110, join: 'round' },
     docsUrl: 'https://shapely.readthedocs.io/en/stable/reference/shapely.buffer.html',
     group: 'shape',
     id: 'buffer',
@@ -216,8 +238,12 @@ export const CATALOG: TransformSpec[] = [
       },
     ],
     summary: 'Grow or shrink the shape by a fixed distance in every direction.',
+    whenToUse:
+      'Growing the mark to fill more of its frame, or shrinking it to leave breathing room. A negative distance past the inradius is rejected rather than turned inside out.',
   },
   {
+    demo: { tolerance: 64 },
+    demoSides: 1,
     docsUrl: 'https://en.wikipedia.org/wiki/Ramer%E2%80%93Douglas%E2%80%93Peucker_algorithm',
     group: 'shape',
     id: 'simplify',
@@ -235,16 +261,22 @@ export const CATALOG: TransformSpec[] = [
       },
     ],
     summary: 'Drop points that stray less than the tolerance from the outline. Douglas-Peucker.',
+    whenToUse:
+      'Cutting the point count of a circle or a heavily smoothed outline, which shrinks the exported SVG. Push the tolerance far enough and the curve becomes a visible polygon.',
   },
   {
+    demo: {},
     docsUrl: 'https://en.wikipedia.org/wiki/Convex_hull',
     group: 'shape',
     id: 'convexHull',
     name: 'Convex hull',
     params: [],
     summary: 'Shrink-wrap the outline, replacing it with the smallest shape that contains it.',
+    whenToUse:
+      'A guard rather than an effect. Every shape this pipeline builds is already convex, so the hull is the shape itself; it would earn its place only if an operation that can dent an outline were added.',
   },
   {
+    demo: { iterations: 3 },
     docsUrl: 'https://en.wikipedia.org/wiki/Subdivision_surface',
     group: 'shape',
     id: 'smooth',
@@ -262,8 +294,11 @@ export const CATALOG: TransformSpec[] = [
       },
     ],
     summary: 'Round off every corner by subdividing the outline. Chaikin, one pass per step.',
+    whenToUse:
+      'Rounding a polygon towards its inscribed curve. Each pass cuts every corner, so three passes on a hexagon read as a soft-edged blob rather than a polygon.',
   },
   {
+    demo: { radius: 150 },
     docsUrl: 'https://en.wikipedia.org/wiki/Fillet_(mechanics)',
     group: 'shape',
     id: 'cornerRadius',
@@ -281,6 +316,8 @@ export const CATALOG: TransformSpec[] = [
       },
     ],
     summary: 'Replace each corner with a tangent arc of the given radius.',
+    whenToUse:
+      'Rounding corners by a known amount - the squircle look - while keeping the straight runs straight. Unlike smooth, the flats stay flat.',
   },
 ];
 
