@@ -5,6 +5,10 @@ on:
     - cron: '0 13 * * *'
   workflow_dispatch: {}
 
+concurrency:
+  group: sync-inaturalist
+  cancel-in-progress: false
+
 jobs:
   sync:
     runs-on: ubuntu-latest
@@ -21,6 +25,28 @@ jobs:
       - name: Install dependencies
         working-directory: site
         run: npm ci
+
+      # A previous run's PR may still be open (e.g. awaiting review). In that
+      # case we want today's sync to diff against the branch's already-synced
+      # state rather than main, so we don't re-fetch/re-create observations
+      # that are only committed on the open PR's branch.
+      - name: Find open sync PR
+        id: find_pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PR_JSON=$(gh pr list --state open --base main --json number,headRefName,url \
+            --jq '[.[] | select(.headRefName | startswith("sync-inaturalist-"))] | first // {}')
+          echo "number=$(echo "$PR_JSON" | jq -r '.number // empty')" >> "$GITHUB_OUTPUT"
+          echo "branch=$(echo "$PR_JSON" | jq -r '.headRefName // empty')" >> "$GITHUB_OUTPUT"
+
+      - name: Switch to existing PR branch
+        if: steps.find_pr.outputs.branch != ''
+        env:
+          BRANCH_NAME: ${{ steps.find_pr.outputs.branch }}
+        run: |
+          git fetch origin "$BRANCH_NAME"
+          git checkout "$BRANCH_NAME"
 
       - name: Run sync
         id: sync
@@ -41,7 +67,8 @@ jobs:
       - name: Commit changes
         if: always()
         env:
-          BRANCH_NAME: sync-inaturalist-${{ github.run_id }}
+          EXISTING_BRANCH: ${{ steps.find_pr.outputs.branch }}
+          NEW_BRANCH: sync-inaturalist-${{ github.run_id }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -49,24 +76,40 @@ jobs:
           if git diff --cached --quiet; then
             echo "No changes to commit."
           else
-            git checkout -b "$BRANCH_NAME"
-            git commit -m "sync: refresh iNaturalist observation data"
-            git push -u origin "$BRANCH_NAME"
+            if [ -n "$EXISTING_BRANCH" ]; then
+              BRANCH_NAME="$EXISTING_BRANCH"
+              git commit -m "sync: refresh iNaturalist observation data"
+              git push origin "$BRANCH_NAME"
+            else
+              BRANCH_NAME="$NEW_BRANCH"
+              git checkout -b "$BRANCH_NAME"
+              git commit -m "sync: refresh iNaturalist observation data"
+              git push -u origin "$BRANCH_NAME"
+            fi
             echo "branch=$BRANCH_NAME" >> "$GITHUB_OUTPUT"
           fi
         id: commit
 
-      - name: Open pull request
+      - name: Open or update pull request
         if: always() && steps.commit.outputs.branch != ''
         env:
           GH_TOKEN: ${{ github.token }}
           BRANCH_NAME: ${{ steps.commit.outputs.branch }}
+          PR_NUMBER: ${{ steps.find_pr.outputs.number }}
+          RUN_ID: ${{ github.run_id }}
         run: |
-          gh pr create \
-            --base main \
-            --head "$BRANCH_NAME" \
-            --title "sync: refresh iNaturalist observation data" \
-            --body "Automated iNaturalist data refresh from the \`Sync iNaturalist\` workflow."
+          BODY="Automated iNaturalist data refresh from the \`Sync iNaturalist\` workflow.
+
+          Last updated: $(date -u +'%Y-%m-%d %H:%M UTC') (run $RUN_ID)."
+          if [ -n "$PR_NUMBER" ]; then
+            gh pr edit "$PR_NUMBER" --body "$BODY"
+          else
+            gh pr create \
+              --base main \
+              --head "$BRANCH_NAME" \
+              --title "sync: refresh iNaturalist observation data" \
+              --body "$BODY"
+          fi
 
       - name: Fail job if sync errored
         if: always() && steps.sync.outcome == 'failure'
