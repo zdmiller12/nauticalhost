@@ -14,6 +14,12 @@
   (`src/lib/widgets.ts`) plus a `WidgetPanel` block plus its own
   `src/scripts/widget-<id>.ts` that `widgets-client.ts` calls;
   `WidgetPanel.astro` throws at build time on an unregistered id.
+- **Numeric widget inputs are a linked pair.** A number input plus a slider
+  showing its own end labels, built by `NumericField.astro` or
+  `createNumericField` (`src/lib/numeric-field.ts`) and never by hand. Only the
+  number input declares `min`/`max`/`step`; read and listen to it, not the
+  slider. Propagating one control's value to others must write the sibling
+  controls in place — re-rendering the rows kills an in-progress drag.
 - **The résumé has no committed PDF.** `/professional` renders the `experience`
   collection and generates the PDF client-side; edit content files, not a binary.
 

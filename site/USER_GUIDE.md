@@ -67,7 +67,11 @@ persisted across loads).
   `WidgetPanel.astro` **throws at build time** if the `widgetId` isn't
   registered, so a typo fails `npm run build` instead of shipping a panel with
   no heading. (A registered widget with no panel is fine — that's the normal
-  state while one is being built.)
+  state while one is being built.) The widget list collapses at every width,
+  not just on a phone; collapsing it on a desktop hands the width back to the
+  panel. Numeric inputs go through
+  `NumericField.astro` rather than a bare `<input type="number">`; see
+  "Numeric controls" below.
 - **Balance Accounts** (widget #1) distributes a sum across accounts so their
   totals end up as equal as possible, using a water-filling algorithm. All money
   is held in the currency's minor units (integers) so nothing drifts; the
@@ -95,6 +99,35 @@ persisted across loads).
     top of `src/lib/logo/transform.ts`, and a catalog-driven convexity sweep in
     `tests/logo-transform.test.ts` is the tripwire. An operation that can
     produce a non-convex ring breaks this and *does* need a boolean library.
+  - The preview and **Curve quality** sit above the step tabs, because both
+    apply to every step rather than to any one of them.
+  - The mark's size within its frame is fixed (`DEFAULT_CIRCUMRADIUS`, 0.4 of
+    the canvas) rather than offered as a control. A logo is rasterized into
+    whatever box it lands in, so its size relative to its own frame is a
+    property of the export, not a choice.
+  - Help that would otherwise be a paragraph is a diagram: side and vertex
+    numbering, the three join styles, and what curve quality costs are all
+    **generated at build time by the functions the widget itself runs**
+    (`vertexAngles`, `castStroke`, `arcSegments`). The help cannot drift into
+    describing a shape the code does not build.
+
+### Numeric controls
+
+Every numeric parameter in a widget is a linked pair — an editable number
+input plus a slider labelled with its own end points, so the allowable range is
+visible rather than discovered by trial. Use `NumericField.astro` for a control
+the page knows about and `createNumericField` (`src/lib/numeric-field.ts`) for
+one built at run time; both are wired by the same `linkNumericField`.
+
+Only the number input carries `min`/`max`/`step`. The slider and the two end
+labels read them from it, so a range is declared exactly once. Read and listen
+to the number input, never the slider. Two consequences worth knowing:
+
+- A drag reports `change` on **every** move, not only on release, so previews
+  track the thumb.
+- Anything that propagates one row's edit to others (the "same for all"
+  toggles) must write the sibling controls **in place**. Re-rendering the rows
+  would tear out the slider the pointer is still holding and kill the drag.
 
 ## Publishing a photo
 
