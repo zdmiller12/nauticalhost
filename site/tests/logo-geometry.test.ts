@@ -8,11 +8,13 @@ import {
   isConvex,
   lineIntersection,
   normalize,
+  offsetConvexRing,
   offsetSegment,
   outwardNormal,
   ringArea,
   vertexAngles,
   type Point,
+  type Ring,
 } from '../src/lib/logo/geometry';
 
 const deg = (radians: number[]): number[] =>
@@ -325,6 +327,78 @@ describe('isConvex', () => {
   it('rejects a ring with fewer than three points', () => {
     expect(isConvex({ points: [] })).toBe(false);
     expect(isConvex({ points: [{ x: 0, y: 0 }, { x: 1, y: 1 }] })).toBe(false);
+  });
+});
+
+describe('offsetConvexRing', () => {
+  const square: Ring = {
+    points: [
+      { x: 50, y: 50 },
+      { x: -50, y: 50 },
+      { x: -50, y: -50 },
+      { x: 50, y: -50 },
+    ],
+  };
+
+  it('pulls every side in by its own distance', () => {
+    const inner = unwrap(offsetConvexRing(square, [-10, -10, -10, -10]));
+    expect(Math.max(...inner.points.map((p) => p.y))).toBeCloseTo(40, 9);
+    expect(Math.min(...inner.points.map((p) => p.x))).toBeCloseTo(-40, 9);
+  });
+
+  it('accepts unequal offsets', () => {
+    const inner = unwrap(offsetConvexRing(square, [-30, -5, -5, -5]));
+    expect(Math.max(...inner.points.map((p) => p.y))).toBeCloseTo(20, 9);
+    expect(ringArea(inner)).toBeGreaterThan(0);
+  });
+
+  it('rejects an offset past the inradius, which merely rotates the shape', () => {
+    // Offsetting a square inward by 60 gives a smaller square turned half a
+    // turn: convex, counter-clockwise, positive area, and entirely wrong. Only
+    // half-plane containment catches it.
+    const result = offsetConvexRing(square, [-60, -60, -60, -60]);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/collapse/i);
+
+    const rotated = { points: [{ x: -10, y: -10 }, { x: 10, y: -10 }, { x: 10, y: 10 }, { x: -10, y: 10 }] };
+    expect(isConvex(rotated)).toBe(true);
+    expect(ringArea(rotated)).toBeGreaterThan(0);
+  });
+
+  it('accepts a very thin result, which is narrow rather than invalid', () => {
+    expect(offsetConvexRing(square, [-1, -49, -1, -49]).ok).toBe(true);
+  });
+
+  it('skips a collinear vertex, which contributes no corner', () => {
+    const withMidpoint: Ring = {
+      points: [
+        { x: 50, y: 50 },
+        { x: 0, y: 50 },
+        { x: -50, y: 50 },
+        { x: -50, y: -50 },
+        { x: 50, y: -50 },
+      ],
+    };
+    const inner = unwrap(offsetConvexRing(withMidpoint, [-10, -10, -10, -10, -10]));
+    // Five sides in, four corners out: the collinear one has no intersection.
+    expect(inner.points).toHaveLength(4);
+  });
+
+  it('rejects a ring with fewer than three points', () => {
+    const result = offsetConvexRing({ points: [{ x: 0, y: 0 }, { x: 1, y: 1 }] }, [-1, -1]);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/degenerate/i);
+  });
+
+  it('rejects a ring with no area to offset', () => {
+    // Three collinear points: every neighbouring pair is parallel, so no
+    // corner survives at all.
+    const result = offsetConvexRing(
+      { points: [{ x: 0, y: 0 }, { x: 50, y: 0 }, { x: 100, y: 0 }] },
+      [-1, -1, -1],
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/collapse/i);
   });
 });
 

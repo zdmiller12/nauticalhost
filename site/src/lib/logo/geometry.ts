@@ -41,6 +41,14 @@ const PARALLEL_EPSILON = 1e-12;
 const COLLINEAR_SINE = 1e-9;
 
 /**
+ * Slack allowed when testing whether an offset vertex still lies inside every
+ * side's half-plane. Vertices legitimately sit exactly on two of those planes,
+ * so the comparison needs room for rounding; user units run to a few hundred,
+ * which leaves this many orders of magnitude of headroom.
+ */
+const HALF_PLANE_EPSILON = 1e-6;
+
+/**
  * Ceiling on the segments any single arc is flattened into. Bounds the size of
  * every exported file no matter how tight a tolerance the caller asks for.
  */
@@ -224,6 +232,54 @@ export function lineIntersection(
   const t =
     ((bPoint.x - aPoint.x) * bDirection.y - (bPoint.y - aPoint.y) * bDirection.x) / denominator;
   return { x: aPoint.x + aDirection.x * t, y: aPoint.y + aDirection.y * t };
+}
+
+/**
+ * Offset every side of a convex ring by its own signed distance, mitering at
+ * each corner, and verify the result did not turn inside out.
+ *
+ * Shared by the casting step's interior boundary and by an inward `buffer`,
+ * which are the same operation. Corners are always the miter intersection: on a
+ * convex ring, two adjacent *inward* offsets always converge, so there is no
+ * join style to apply.
+ *
+ * The validity test is **half-plane containment** — every resulting vertex must
+ * satisfy every side's offset constraint, not merely the two it was built from.
+ * Checking area and convexity is not enough: offsetting a square inward past
+ * its inradius yields a smaller square rotated by half a turn, which is convex
+ * and counter-clockwise and has positive area while being entirely wrong. The
+ * same failure appears when widths are unequal enough that one side's offset
+ * line stops contributing an edge at all.
+ */
+export function offsetConvexRing(ring: Ring, offsets: number[]): GeometryResult<Ring> {
+  const { points } = ring;
+  const count = points.length;
+  if (count < 3) return { error: 'Cannot offset a degenerate ring.', ok: false };
+
+  const normals = points.map((point, i) => outwardNormal(point, points[(i + 1) % count]));
+  const moved: Point[] = [];
+  for (let j = 0; j < count; j += 1) {
+    const back = (j + count - 1) % count;
+    const corner = lineIntersection(
+      offsetSegment(points[back], points[(back + 1) % count], offsets[back]).from,
+      { x: -normals[back].y, y: normals[back].x },
+      offsetSegment(points[j], points[(j + 1) % count], offsets[j]).from,
+      { x: -normals[j].y, y: normals[j].x },
+    );
+    // Parallel neighbours mean a collinear vertex, which contributes no corner.
+    if (corner !== null) moved.push(corner);
+  }
+
+  if (moved.length < 3) return { error: 'Those offsets collapse the shape.', ok: false };
+  const contained = moved.every((candidate) =>
+    points.every((vertex, i) => {
+      const limit = vertex.x * normals[i].x + vertex.y * normals[i].y + offsets[i];
+      const reach = candidate.x * normals[i].x + candidate.y * normals[i].y;
+      return reach <= limit + HALF_PLANE_EPSILON;
+    }),
+  );
+  if (!contained) return { error: 'Those offsets collapse the shape.', ok: false };
+  return { ok: true, value: { points: moved } };
 }
 
 /** A side's centreline pushed `distance` along its outward normal. */

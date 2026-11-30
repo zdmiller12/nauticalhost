@@ -21,10 +21,9 @@ import {
   arcSegments,
   basePolygon,
   flattenArc,
-  isConvex,
   lineIntersection,
+  offsetConvexRing,
   outwardNormal,
-  ringArea,
   type GeometryResult,
   type Point,
   type Ring,
@@ -259,33 +258,19 @@ function castPolygon(
   const normals = vertices.map((point, i) => outwardNormal(point, vertices[(i + 1) % count]));
   const previous = (i: number): number => (i + count - 1) % count;
 
-  // The inner boundary always miters: on a convex ring the inward offsets of
-  // two adjacent sides always converge, so there is no join style to apply.
-  const interiorPoints: Point[] = vertices.map((_, j) => {
-    const back = previous(j);
-    // Never null: adjacent sides of a regular n-gon differ in direction by
-    // 2*pi/n, which is non-zero for every n this function accepts, and the
-    // caller has already validated the side count.
-    return lineIntersection(
-      along(vertices[back], normals[back], -halves[back]),
-      sideDirection(normals[back]),
-      along(vertices[j], normals[j], -halves[j]),
-      sideDirection(normals[j]),
-    )!;
-  });
-  const interior: Ring = { points: interiorPoints };
-
-  // Each side's inward offset line passes on the far side of the centre, so the
-  // half-planes always intersect in a convex region containing the centre. The
-  // ring built above only traces that region's boundary while every side still
-  // contributes an edge; widths unequal enough to make one side redundant leave
-  // the ring self-intersecting instead, which this catches.
-  if (ringArea(interior) <= 0 || !isConvex(interior)) {
+  // The inner boundary is the base ring offset inward by each side's own half
+  // width. Passing the per-side inradius check above is necessary but not
+  // sufficient: widths unequal enough leave one side's offset line contributing
+  // no edge at all, which `offsetConvexRing` detects.
+  const inner = offsetConvexRing(base, halves.map((half) => -half));
+  if (!inner.ok) {
     return {
       error: 'These side widths are too unequal: the inner boundary degenerates.',
       ok: false,
     };
   }
+  const interior = inner.value;
+  const interiorPoints = interior.points;
 
   const wedges = vertices.map((vertex, j) => {
     const back = previous(j);
