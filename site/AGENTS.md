@@ -10,9 +10,10 @@
   alphabetical position rather than appending them.
 - **Money is integer minor units.** Never hold a currency amount in a float;
   see `src/lib/balance-accounts.ts`.
-- **Widgets are registry-driven.** A widget is an entry in `WIDGETS` plus a
-  `WidgetPanel` block plus client wiring; `WidgetPanel.astro` throws at build
-  time on an unregistered id.
+- **Widgets are registry-driven.** A widget is an entry in `WIDGETS`
+  (`src/lib/widgets.ts`) plus a `WidgetPanel` block plus its own
+  `src/scripts/widget-<id>.ts` that `widgets-client.ts` calls;
+  `WidgetPanel.astro` throws at build time on an unregistered id.
 - **The résumé has no committed PDF.** `/professional` renders the `experience`
   collection and generates the PDF client-side; edit content files, not a binary.
 

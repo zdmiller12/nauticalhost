@@ -55,15 +55,19 @@ offers an **Export as PDF** button.
 widget names, exactly one expanded at a time (the first by default; state isn't
 persisted across loads).
 
-- The catalog is the `WIDGETS` array in `src/lib/balance-accounts.ts`. Each
-  entry has an `id`, `name`, `summary`, and optional `intro`/`introLabel` — the
-  intro is authored HTML rendered in a bordered info box at the top of the
-  expanded panel (`introLabel` names that box for screen readers).
+- The catalog is the `WIDGETS` array in `src/lib/widgets.ts`. Each entry has an
+  `id`, `name`, `summary`, and optional `intro`/`introLabel` — the intro is
+  authored HTML rendered in a bordered info box at the top of the expanded panel
+  (`introLabel` names that box for screen readers).
 - Adding a widget = one `WIDGETS` entry + a `<WidgetPanel widgetId="...">`
-  block in `src/pages/widgets.astro` + its wiring in
-  `src/scripts/widgets-client.ts`. `WidgetPanel.astro` **throws at build time**
-  if the `widgetId` isn't registered, so a typo fails `npm run build` instead of
-  shipping a panel with no heading.
+  block in `src/pages/widgets.astro` + a `src/scripts/widget-<id>.ts` exporting
+  an `init<Name>()` that `src/scripts/widgets-client.ts` calls.
+  `widgets-client.ts` itself holds only the panel switching; each widget's own
+  module guards on its markup and returns silently when it isn't on the page.
+  `WidgetPanel.astro` **throws at build time** if the `widgetId` isn't
+  registered, so a typo fails `npm run build` instead of shipping a panel with
+  no heading. (A registered widget with no panel is fine — that's the normal
+  state while one is being built.)
 - **Balance Accounts** (widget #1) distributes a sum across accounts so their
   totals end up as equal as possible, using a water-filling algorithm. All money
   is held in the currency's minor units (integers) so nothing drifts; the
@@ -71,6 +75,26 @@ persisted across loads).
   digits read from `Intl` (2 for USD, 0 for JPY, 3 for KWD). Whatever can't be
   split into whole units is reported as **Amount Not Distributed** rather than
   being handed to an arbitrary account.
+- **Define a Logo** (widget #2) builds a mark from a regular polygon or circle
+  and downloads it as one ZIP: SVG, PNG at 256/512/1024, the twenty-PNG favicon
+  set `favicons.Favicons` emits plus a multi-size `favicon.ico`, a
+  `favicon-links.html` snippet, and a YAML definition file. Four steps — shape,
+  style, transform, identity — with a live preview drawn by the same renderer
+  the export uses. Everything is client-side; `src/lib/logo/` adds no
+  dependencies.
+  - Per-side colour, opacity and width are **cast into filled polygons**
+    (stroke-to-path) before any transformation runs. That is what lets styling
+    survive topology changes, and it is the only way per-side widths are
+    expressible in SVG at all, since one `<path>` carries one `stroke-width`.
+  - Up to five transformations run in sequence, chosen from the data-driven
+    catalog in `src/lib/logo/catalog.ts`; the UI renders its own controls from
+    each operation's `ParamSpec` list, so adding an operation needs no markup
+    change.
+  - **Convexity is a pipeline invariant** and it is load-bearing: it is why no
+    polygon-boolean library is needed. The reasoning is in the docblock at the
+    top of `src/lib/logo/transform.ts`, and a catalog-driven convexity sweep in
+    `tests/logo-transform.test.ts` is the tripwire. An operation that can
+    produce a non-convex ring breaks this and *does* need a boolean library.
 
 ## Publishing a photo
 
@@ -168,9 +192,13 @@ Current state, so nobody has to rediscover it:
   in the exported PDF, so this is the first thing to fill in.
 - **Experience bullets are empty.** `src/content/experience/torc-robotics.md`
   has `bullets: []`, so the job renders as a title/organization/date line only.
-- **Widgets, phase 2:** per-account priority weighting (distribute unevenly on
-  purpose) is deliberately deferred — today every account is filled toward the
-  same waterline.
+- **Widgets, phase 2:** per-account priority weighting for Balance Accounts
+  (distribute unevenly on purpose) is deliberately deferred — today every
+  account is filled toward the same waterline. For Define a Logo, three things
+  are deliberately out of scope: boolean operations (union, difference,
+  intersection) and the non-convex shapes they would unlock — stars, rings,
+  cutouts; re-importing a downloaded YAML definition back into the widget; and
+  more than one shape, plus text, gradients and patterns.
 - **Compendium "Sort by Camera":** `camera`/`lens` are on `photoSchema` and
   shown on each photo's detail page, but the sort picker still offers only
   `date` and `tier` (`SORT_KEYS` in `src/lib/photo-sort.ts`).
