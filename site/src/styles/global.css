@@ -3,6 +3,11 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
+  /* The width at which the left margin can hold the widget list on its own:
+     the 48rem content column plus 12rem of list and 2rem of gap on each side.
+     Narrower than this and the list has to come back inside the column. */
+  --breakpoint-gutter: 1216px;
+
   /* Fonts — system stack only, no self-hosted webfonts */
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
     sans-serif, "Apple Color Emoji", "Segoe UI Emoji";

@@ -108,9 +108,21 @@ persisted across loads).
     the last side meets the first. `joinControls` is indexed by vertex rather
     than by row order, so it stays aligned with `vertexJoins` despite that
     rotation.
-  - The Widgets page asks `BaseLayout` for `wide` (`max-w-5xl`). A tool with a
-    sidebar beside it needs more room than a column of prose; `max-w-3xl` left
-    about 512px for the panel, and this leaves 768px.
+  - **The widget list borrows the left margin rather than the column.** Every
+    page on the site shares one measure (`max-w-3xl`), and that column's left
+    edge is a line the nav above it starts on too — widening the Widgets page
+    alone would have broken it. Instead, past the `gutter` breakpoint
+    (`1216px`, defined in `global.css` as the width at which the margin can
+    hold a 12rem list plus its gap), the sidebar is `absolute right-full`:
+    out of the flex flow, hanging in the margin, so the panel grows to the
+    full 768px with nothing moved. Its contents are right-justified so the
+    list reads toward the panel it controls, and the current item's clay
+    accent moves to its right edge for the same reason. Narrower than
+    `gutter` there is no margin to borrow, so the list drops back into the
+    column and the row is a plain flex pair again.
+  - The collapse arrows are pinned to whichever edge of the list does not move
+    when it collapses — the left edge in the column, the right edge out in the
+    margin — so `<<<` and `>>>` never jump.
   - The mark's size within its frame is fixed (`DEFAULT_CIRCUMRADIUS`, 0.4 of
     the canvas) rather than offered as a control. A logo is rasterized into
     whatever box it lands in, so its size relative to its own frame is a

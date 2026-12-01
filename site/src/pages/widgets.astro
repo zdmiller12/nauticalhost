@@ -259,22 +259,37 @@ const pipelineStages = (() => {
   });
 })();
 ---
-<BaseLayout wide title="Widgets" description="Small calculation tools by Zack Miller.">
+<BaseLayout title="Widgets" description="Small calculation tools by Zack Miller.">
   <h1 class="text-2xl font-semibold">Widgets</h1>
   <p class="mt-2 text-ink-muted">Small, self-contained tools. Pick one to get started.</p>
 
-  <div class="mt-6 md:flex md:gap-8">
-    <nav data-widget-sidebar aria-label="Widgets" class="md:shrink-0">
+  {/*
+    Once the margin is wide enough to hold it, the list moves out of the
+    column and into that margin: `absolute` takes it out of the flex flow, so
+    the panel beside it simply grows to the full measure and every page on the
+    site starts on the same vertical line. Below that width there is no margin
+    to borrow, so the list comes back inside and the row is a plain flex pair.
+  */}
+  <div class="relative mt-6 md:flex md:gap-8">
+    <nav
+      data-widget-sidebar
+      aria-label="Widgets"
+      class="md:shrink-0 gutter:absolute gutter:top-0 gutter:right-full gutter:pr-8"
+    >
       <button
         type="button"
         data-widget-sidebar-toggle
         aria-expanded="true"
         aria-label="Widget list"
-        class="group flex w-full items-center justify-start border-y border-line px-1 py-3 font-medium tracking-widest text-ink-muted hover:text-clay md:w-48 md:border-t-0 aria-[expanded=false]:md:w-auto"
+        {/* `px-3` to match the list items below, so the arrows line up with
+            the widget names on whichever edge the list is anchored to. */}
+        class="group flex w-full items-center justify-start border-y border-line px-3 py-3 font-medium tracking-widest text-ink-muted hover:text-clay md:w-48 md:border-t-0 aria-[expanded=false]:md:w-auto gutter:justify-end"
       >
         {/* The arrows point the way the list will move, so the control reads
-            as "put it away" and "bring it back" rather than as a label. Both
-            are left-aligned, so the glyph does not jump when it flips. */}
+            as "put it away" and "bring it back" rather than as a label. They
+            are pinned to whichever edge of the list does not move when it
+            collapses — its left edge inside the column, its right edge out in
+            the margin — so the glyph never jumps when it flips. */}
         <span title="Hide sidebar" class="group-aria-[expanded=false]:hidden">&lt;&lt;&lt;</span>
         <span title="Show sidebar" class="hidden group-aria-[expanded=false]:inline"
           >&gt;&gt;&gt;</span
@@ -289,7 +304,7 @@ const pipelineStages = (() => {
               aria-current={i === 0 ? 'true' : 'false'}
               aria-controls={`widget-panel-${widget.id}`}
               title={widget.summary}
-              class="block w-full border-l-2 border-transparent px-3 py-3 text-left hover:text-clay aria-current:border-clay aria-current:bg-line/25 aria-current:font-medium aria-current:text-clay"
+              class="block w-full border-l-2 border-transparent px-3 py-3 text-left hover:text-clay aria-current:border-clay aria-current:bg-line/25 aria-current:font-medium aria-current:text-clay gutter:border-l-0 gutter:border-r-2 gutter:text-right"
             >
               {widget.name}
             </button>
