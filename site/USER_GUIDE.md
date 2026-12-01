@@ -124,6 +124,14 @@ persisted across loads).
     operation's diagram comes from its own `demo` parameters and its prose from
     its own `whenToUse`, both in `catalog.ts`, so adding an operation still
     needs no markup change.
+  - The **site mark in the nav is built from this widget's own parts**
+    (`src/lib/logo/wheel.ts`). The widget cannot draw a captain's wheel —
+    convexity is a pipeline invariant and a wheel is emphatically non-convex —
+    but every *part* of one is convex, so the mark is six ordinary logo
+    definitions stacked: a rim annulus, a hub annulus, and four squares scaled
+    thin and rotated, whose ends run past the rim and become the eight
+    handles. Nothing in it reaches past what the catalog offers; only the paint
+    is the nav's, so the mark follows the theme.
   - `convexHull` is **a no-op in practice**. Convexity is a pipeline invariant,
     so the hull of anything this widget builds is that shape itself. It is kept
     as a guard against a future operation that can dent an outline, and its

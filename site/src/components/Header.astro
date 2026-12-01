@@ -1,12 +1,38 @@
 ---
+import { WHEEL, wheelPaths } from '../lib/logo/wheel';
+
 const path = Astro.url.pathname;
 const isActive = (href: string) =>
   path === href || (href !== '/' && path.startsWith(`${href}/`));
 const linkClass = (href: string) =>
   isActive(href) ? 'text-clay underline underline-offset-4' : 'hover:text-clay';
+
+// A failure here means the mark's proportions went bad, which should stop the
+// build rather than ship an empty nav.
+const wheel = wheelPaths(WHEEL);
+if (!wheel.ok) throw new Error(`The site mark could not be built: ${wheel.error}`);
 ---
 <header class="border-b border-line">
-  <nav class="mx-auto flex max-w-3xl items-center justify-between px-4 py-4 text-sm">
+  <nav class="relative mx-auto flex max-w-3xl items-center justify-between px-4 py-4 text-sm">
+    {/*
+      Decoration, in the margin the nav leaves empty — hung off the left edge
+      rather than placed inside, so it claims that space without moving the
+      links. It is purely ornamental, so below `lg` (where there is no margin
+      to hang in) it simply goes away.
+    */}
+    <span
+      aria-hidden="true"
+      class="pointer-events-none absolute right-full top-1/2 hidden -translate-y-1/2 pr-5 text-clay lg:block"
+    >
+      <svg
+        viewBox={`0 0 ${WHEEL.canvas} ${WHEEL.canvas}`}
+        width="26"
+        height="26"
+        focusable="false"
+      >
+        {wheel.value.map((d) => <path d={d} fill="currentColor" fill-rule="evenodd" />)}
+      </svg>
+    </span>
     <div class="flex flex-wrap gap-6">
       <a href="/" class={linkClass('/')}>Home</a>
       <a href="/compendium" class={linkClass('/compendium')}>Compendium</a>

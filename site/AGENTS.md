@@ -25,6 +25,10 @@
   inside one is built at build time by the same function the widget runs, never
   drawn by hand. A transformation's diagram and prose come from its own `demo`
   and `whenToUse` fields in `catalog.ts`.
+- **The nav's captain's wheel is generated, not drawn.** `src/lib/logo/wheel.ts`
+  stacks six logo-widget definitions; it has no hand-written path data. Change
+  its proportions through `WHEEL`, and let the build fail rather than ship an
+  empty nav.
 - **The résumé has no committed PDF.** `/professional` renders the `experience`
   collection and generates the PDF client-side; edit content files, not a binary.
 
