@@ -259,7 +259,7 @@ const pipelineStages = (() => {
   });
 })();
 ---
-<BaseLayout title="Widgets" description="Small calculation tools by Zack Miller.">
+<BaseLayout wide title="Widgets" description="Small calculation tools by Zack Miller.">
   <h1 class="text-2xl font-semibold">Widgets</h1>
   <p class="mt-2 text-ink-muted">Small, self-contained tools. Pick one to get started.</p>
 
@@ -270,14 +270,17 @@ const pipelineStages = (() => {
         data-widget-sidebar-toggle
         aria-expanded="true"
         aria-label="Widget list"
-        class="group flex w-full items-center justify-end border-y border-line px-1 py-3 font-medium tracking-widest text-ink-muted hover:text-clay md:w-56 md:border-t-0 aria-[expanded=false]:md:w-auto"
+        class="group flex w-full items-center justify-start border-y border-line px-1 py-3 font-medium tracking-widest text-ink-muted hover:text-clay md:w-48 md:border-t-0 aria-[expanded=false]:md:w-auto"
       >
         {/* The arrows point the way the list will move, so the control reads
-            as "put it away" and "bring it back" rather than as a label. */}
-        <span aria-hidden="true" class="group-aria-[expanded=false]:hidden">&lt;&lt;&lt;</span>
-        <span aria-hidden="true" class="hidden group-aria-[expanded=false]:inline">&gt;&gt;&gt;</span>
+            as "put it away" and "bring it back" rather than as a label. Both
+            are left-aligned, so the glyph does not jump when it flips. */}
+        <span title="Hide sidebar" class="group-aria-[expanded=false]:hidden">&lt;&lt;&lt;</span>
+        <span title="Show sidebar" class="hidden group-aria-[expanded=false]:inline"
+          >&gt;&gt;&gt;</span
+        >
       </button>
-      <ul id="widget-list" class="divide-y divide-line border-b border-line md:w-56">
+      <ul id="widget-list" class="divide-y divide-line border-b border-line md:w-48">
         {WIDGETS.map((widget, i) => (
           <li>
             <button
@@ -298,9 +301,16 @@ const pipelineStages = (() => {
     <div class="mt-6 min-w-0 md:mt-0 md:flex-1">
   <WidgetPanel widgetId="balance-accounts">
     <div class="mt-4 flex flex-wrap gap-6 text-sm">
-      <label class="flex items-center gap-2">
+      <label class="flex min-w-0 items-center gap-2">
         Currency
-        <select id="currency" class="rounded border border-line bg-paper px-2 py-1 text-ink">
+        {/*
+          `max-w-full` because a <select> is sized by its longest option, and
+          the longest currency name is wider than a phone.
+        */}
+        <select
+          id="currency"
+          class="min-w-0 rounded border border-line bg-paper px-2 py-1 text-ink"
+        >
           {currencies.map((option) => (
             <option value={option.code} selected={option.code === DEFAULT_CURRENCY}>
               {option.label}
@@ -362,15 +372,101 @@ const pipelineStages = (() => {
       strip — the preview and curve quality — belong to every step rather than
       to any one of them.
     */}
-    <div class="mt-4 flex flex-wrap items-start gap-6 border-b border-line pb-5">
-      <canvas
-        id="logo-preview"
-        width={DEFAULT_CANVAS_SIZE}
-        height={DEFAULT_CANVAS_SIZE}
-        class="size-40 shrink-0 rounded border border-line"
-        role="img"
-        aria-label="Logo preview"></canvas>
-      <div class="min-w-56 flex-1">
+    <div class="mt-4 border-b border-line pb-5">
+      <div class="flex flex-wrap items-stretch gap-6">
+        <canvas
+          id="logo-preview"
+          width={DEFAULT_CANVAS_SIZE}
+          height={DEFAULT_CANVAS_SIZE}
+          class="size-40 shrink-0 rounded border border-line"
+          role="img"
+          aria-label="Logo preview"></canvas>
+        {/*
+          Boxed to the preview's own height, so the two sit as a pair. The
+          numbering is needed on the style step but belongs here for the same
+          reason curve quality does: it describes the shape, not one step of
+          editing it.
+        */}
+        <div
+          class="flex h-40 min-w-64 flex-1 flex-wrap items-center gap-4 overflow-hidden rounded border border-line px-4"
+        >
+          {/*
+            Each diagram is wrapped rather than carrying `data-logo-numbering`
+            itself: `hidden` is a property of HTMLElement, not SVGElement, so
+            setting it on the <svg> would quietly do nothing in a browser.
+          */}
+          <div class="shrink-0 text-ink-muted">
+            {numberingDiagrams.map((diagram) => (
+              <div data-logo-numbering={diagram.sides} hidden>
+              <svg
+                width={DIAGRAM_SIZE}
+                height={DIAGRAM_SIZE}
+                viewBox={`0 0 ${DIAGRAM_SIZE} ${DIAGRAM_SIZE}`}
+                role="img"
+                aria-label={
+                  diagram.sides === 1
+                    ? 'A circle, whose single edge is unnumbered'
+                    : `How the ${diagram.sides} sides and vertices are numbered`
+                }
+              >
+                {diagram.sides === 1 ? (
+                  <circle
+                    cx={DIAGRAM_CENTRE}
+                    cy={DIAGRAM_CENTRE}
+                    r={DIAGRAM_RADIUS}
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                  />
+                ) : (
+                  <polygon
+                    points={diagram.outline}
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                  />
+                )}
+                {diagram.vertices.map((corner) => (
+                  <circle cx={corner.x} cy={corner.y} r="2.5" fill="currentColor" />
+                ))}
+                {diagram.sideLabels.map((label) => (
+                  <text
+                    x={label.x}
+                    y={label.y}
+                    text-anchor="middle"
+                    dominant-baseline="central"
+                    font-size="11"
+                    fill="currentColor"
+                    class="fill-clay font-medium"
+                  >
+                    {label.text}
+                  </text>
+                ))}
+                {diagram.vertexLabels.map((label) => (
+                  <text
+                    x={label.x}
+                    y={label.y}
+                    text-anchor="middle"
+                    dominant-baseline="central"
+                    font-size="10"
+                    fill="currentColor"
+                  >
+                    {label.text}
+                  </text>
+                ))}
+              </svg>
+              </div>
+            ))}
+          </div>
+          <p class="min-w-48 flex-1 text-sm text-ink-muted">
+            Side numbers sit <span class="text-clay">inside</span> the outline, vertex
+            numbers outside it. Both count counter-clockwise, and side <em>k</em> runs
+            from vertex <em>k</em> to vertex <em>k</em>+1. An odd number of sides puts
+            vertex 0 at the top; an even number lays side 0 flat across it.
+          </p>
+        </div>
+      </div>
+      <div class="mt-4">
         <NumericField
           id="logo-curve-resolution"
           label="Curve quality"
@@ -450,95 +546,19 @@ const pipelineStages = (() => {
       {/* Step 2 */}
       <section data-logo-step="2" aria-label="Style" hidden>
         {/*
-          Numbering lives here, not on the shape step: it is only needed once
-          there are per-side and per-vertex values to set.
+          Each colour swatch sits in the same grid column as the number input
+          beneath it, so the two are flush rather than merely both right-aligned.
         */}
-        <div class="flex flex-wrap items-center gap-5 rounded border border-line px-4 py-3">
-          {/*
-            Each diagram is wrapped rather than carrying `data-logo-numbering`
-            itself: `hidden` is a property of HTMLElement, not SVGElement, so
-            setting it on the <svg> would quietly do nothing in a browser.
-          */}
-          <div class="shrink-0 text-ink-muted">
-            {numberingDiagrams.map((diagram) => (
-              <div data-logo-numbering={diagram.sides} hidden>
-              <svg
-                width={DIAGRAM_SIZE}
-                height={DIAGRAM_SIZE}
-                viewBox={`0 0 ${DIAGRAM_SIZE} ${DIAGRAM_SIZE}`}
-                role="img"
-                aria-label={
-                  diagram.sides === 1
-                    ? 'A circle, whose single edge is unnumbered'
-                    : `How the ${diagram.sides} sides and vertices are numbered`
-                }
-              >
-                {diagram.sides === 1 ? (
-                  <circle
-                    cx={DIAGRAM_CENTRE}
-                    cy={DIAGRAM_CENTRE}
-                    r={DIAGRAM_RADIUS}
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                  />
-                ) : (
-                  <polygon
-                    points={diagram.outline}
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                  />
-                )}
-                {diagram.vertices.map((corner) => (
-                  <circle cx={corner.x} cy={corner.y} r="2.5" fill="currentColor" />
-                ))}
-                {diagram.sideLabels.map((label) => (
-                  <text
-                    x={label.x}
-                    y={label.y}
-                    text-anchor="middle"
-                    dominant-baseline="central"
-                    font-size="11"
-                    fill="currentColor"
-                    class="fill-clay font-medium"
-                  >
-                    {label.text}
-                  </text>
-                ))}
-                {diagram.vertexLabels.map((label) => (
-                  <text
-                    x={label.x}
-                    y={label.y}
-                    text-anchor="middle"
-                    dominant-baseline="central"
-                    font-size="10"
-                    fill="currentColor"
-                  >
-                    {label.text}
-                  </text>
-                ))}
-              </svg>
-              </div>
-            ))}
-          </div>
-          <p class="min-w-48 flex-1 text-sm text-ink-muted">
-            Side numbers sit <span class="text-clay">inside</span> the outline, vertex
-            numbers outside it. Both count counter-clockwise, and side <em>k</em> runs
-            from vertex <em>k</em> to vertex <em>k</em>+1. An odd number of sides puts
-            vertex 0 at the top; an even number lays side 0 flat across it.
-          </p>
-        </div>
-
-        {/*
-          The swatch sits at the right edge of its column, which is where the
-          opacity field's number input also sits, so the two line up.
-        */}
-        <div class="mt-6 grid gap-x-8 gap-y-5 sm:grid-cols-2">
+        <div class="grid gap-x-8 gap-y-5 sm:grid-cols-2">
           <div class="grid gap-2">
-            <label class="flex items-center justify-between gap-2 text-sm">
+            <label class="grid grid-cols-[minmax(0,1fr)_6rem] items-center gap-x-3 text-sm">
               Background
-              <input id="logo-canvas-color" type="color" value="#ffffff" class={swatch} />
+              <input
+                id="logo-canvas-color"
+                type="color"
+                value="#0f172a"
+                class="h-8 w-full rounded border border-line bg-paper"
+              />
             </label>
             <NumericField
               id="logo-canvas-opacity"
@@ -551,9 +571,14 @@ const pipelineStages = (() => {
             />
           </div>
           <div class="grid gap-2">
-            <label class="flex items-center justify-between gap-2 text-sm">
+            <label class="grid grid-cols-[minmax(0,1fr)_6rem] items-center gap-x-3 text-sm">
               Interior
-              <input id="logo-interior-color" type="color" value="#1e293b" class={swatch} />
+              <input
+                id="logo-interior-color"
+                type="color"
+                value="#f1f5f9"
+                class="h-8 w-full rounded border border-line bg-paper"
+              />
             </label>
             <NumericField
               id="logo-interior-opacity"
@@ -567,25 +592,15 @@ const pipelineStages = (() => {
           </div>
         </div>
 
+        {/*
+          Sides and corners are one list, in the order the boundary is walked:
+          side 0, the corner it ends at, side 1, and so on. Two lists meant
+          holding "vertex 3" in your head while scrolling back to side 2.
+        */}
         <div class="mt-6">
           <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-            <h3 class="font-medium">Sides</h3>
-            <div class="flex flex-wrap items-center gap-4 text-sm text-ink-muted">
-              <label class="flex items-center gap-2">
-                <input id="logo-match-interior" type="checkbox" /> Match interior
-              </label>
-              <label class="flex items-center gap-2">
-                <input id="logo-uniform-sides" type="checkbox" checked /> Same for all
-              </label>
-            </div>
-          </div>
-          <div id="logo-side-rows" class="mt-2 divide-y divide-line border-y border-line"></div>
-        </div>
-
-        <div class="mt-6" data-logo-vertices>
-          <div class="flex items-center justify-between">
             <h3 class="flex items-center font-medium">
-              Vertex joins
+              Sides and corners
               <HelpTip label="What the join styles look like">
                 <p>How the band turns a corner.</p>
                 <ul class="mt-3 flex gap-2">
@@ -606,11 +621,16 @@ const pipelineStages = (() => {
                 </ul>
               </HelpTip>
             </h3>
-            <label class="flex items-center gap-2 text-sm text-ink-muted">
-              <input id="logo-uniform-joins" type="checkbox" checked /> Same for all
-            </label>
+            <div class="flex flex-wrap items-center gap-4 text-sm text-ink-muted">
+              <label class="flex items-center gap-2">
+                <input id="logo-uniform-sides" type="checkbox" checked /> Same sides
+              </label>
+              <label class="flex items-center gap-2" data-logo-vertices>
+                <input id="logo-uniform-joins" type="checkbox" checked /> Same corners
+              </label>
+            </div>
           </div>
-          <div id="logo-vertex-rows" class="mt-2 divide-y divide-line border-y border-line"></div>
+          <div id="logo-side-rows" class="mt-2 divide-y divide-line border-y border-line"></div>
         </div>
       </section>
 
@@ -821,14 +841,14 @@ const pipelineStages = (() => {
   */}
   <template id="logo-side-row-template">
     <div class="grid gap-2 py-3" data-logo-side>
-      <div class="flex items-center justify-between gap-2">
-        <span data-logo-side-label class="text-sm text-ink-muted"></span>
+      <div class="grid grid-cols-[4rem_5rem_minmax(0,1fr)] items-center gap-3 text-sm">
+        <span data-logo-side-label class="text-ink-muted"></span>
         <input
           type="color"
           data-logo-side-color
-          value="#0f172a"
+          value="#ffffff"
           aria-label="Side colour"
-          class="h-8 w-12 shrink-0 rounded border border-line bg-paper"
+          class="h-8 w-full rounded border border-line bg-paper"
         />
       </div>
       <NumericField
@@ -854,17 +874,26 @@ const pipelineStages = (() => {
     </div>
   </template>
 
+  {/*
+    A corner row shares the side row's column widths so the controls line up
+    down the list, and carries a wash of colour so the eye can tell the two
+    kinds of row apart while scrolling.
+  */}
   <template id="logo-vertex-row-template">
-    <div class="flex flex-wrap items-center gap-3 py-2 text-sm" data-logo-vertex>
-      <span data-logo-vertex-label class="w-16 text-ink-muted"></span>
-      <label class="flex items-center gap-1">
-        <span class="text-ink-muted">Join</span>
-        <select data-logo-vertex-join class="rounded border border-line bg-paper px-2 py-1 text-ink">
-          <option value="bevel">bevel</option>
-          <option value="miter">miter</option>
-          <option value="round">round</option>
-        </select>
-      </label>
+    <div
+      class="grid grid-cols-[4rem_5rem_minmax(0,1fr)] items-center gap-3 bg-line/20 py-2 text-sm"
+      data-logo-vertex
+    >
+      <span data-logo-vertex-label class="text-ink-muted"></span>
+      <select
+        data-logo-vertex-join
+        aria-label="Corner join"
+        class="w-full rounded border border-line bg-paper px-1 py-1 text-ink"
+      >
+        <option value="bevel">bevel</option>
+        <option value="miter">miter</option>
+        <option value="round">round</option>
+      </select>
     </div>
   </template>
 

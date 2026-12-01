@@ -99,8 +99,18 @@ persisted across loads).
     top of `src/lib/logo/transform.ts`, and a catalog-driven convexity sweep in
     `tests/logo-transform.test.ts` is the tripwire. An operation that can
     produce a non-convex ring breaks this and *does* need a boolean library.
-  - The preview and **Curve quality** sit above the step tabs, because both
-    apply to every step rather than to any one of them.
+  - The preview, the numbering diagram and **Curve quality** sit above the
+    step tabs, because all three describe the shape rather than one step of
+    editing it. The numbering box is boxed to the preview's own height so the
+    two read as a pair.
+  - Sides and corners are **one list**, ordered the way the boundary is walked:
+    side 0, the corner it ends at, side 1, and so on round to vertex 0, where
+    the last side meets the first. `joinControls` is indexed by vertex rather
+    than by row order, so it stays aligned with `vertexJoins` despite that
+    rotation.
+  - The Widgets page asks `BaseLayout` for `wide` (`max-w-5xl`). A tool with a
+    sidebar beside it needs more room than a column of prose; `max-w-3xl` left
+    about 512px for the panel, and this leaves 768px.
   - The mark's size within its frame is fixed (`DEFAULT_CIRCUMRADIUS`, 0.4 of
     the canvas) rather than offered as a control. A logo is rasterized into
     whatever box it lands in, so its size relative to its own frame is a
@@ -154,17 +164,12 @@ per document, in capture phase — a click outside is by definition not an event
 any one popover receives, and capture survives a handler that stops
 propagation on the way back up.
 
-### Two toggles with non-obvious semantics
+### One toggle with non-obvious semantics
 
-- **Same for all** reaching *checked* over values that have drifted apart
+- **Same sides** reaching *checked* over values that have drifted apart
   restores the **defaults** rather than electing one row's value. There is no
   principled way to pick which side wins, so none does.
-- **Match interior** drives every side's colour from the interior fill. It
-  implies "same for all" — one colour across every side is what matching means
-  — so that box is checked and disabled while it is on, and the per-side
-  swatches are disabled too, because leaving them live would let the UI claim
-  an edit the model discards. Opacity stays per-side: a band and an interior
-  sharing a colour at different opacities is an ordinary thing to want.
+- **Same corners** behaves the same way for vertex joins.
 
 ## Publishing a photo
 

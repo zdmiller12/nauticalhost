@@ -67,17 +67,15 @@ function renderMarkup(): void {
 
       <section data-logo-step="2" hidden>
         ${numbering}
-        <input id="logo-canvas-color" type="color" value="#ffffff" />
+        <input id="logo-canvas-color" type="color" value="#0f172a" />
         ${numeric('id="logo-canvas-opacity"', 0, 1, 0.05, 1)}
-        <input id="logo-interior-color" type="color" value="#1e293b" />
+        <input id="logo-interior-color" type="color" value="#f1f5f9" />
         ${numeric('id="logo-interior-opacity"', 0, 1, 0.05, 1)}
-        <input id="logo-match-interior" type="checkbox" />
         <input id="logo-uniform-sides" type="checkbox" checked />
-        <div id="logo-side-rows"></div>
-        <div data-logo-vertices>
+        <label data-logo-vertices>
           <input id="logo-uniform-joins" type="checkbox" checked />
-          <div id="logo-vertex-rows"></div>
-        </div>
+        </label>
+        <div id="logo-side-rows"></div>
       </section>
 
       <section data-logo-step="3" hidden>
@@ -110,7 +108,7 @@ function renderMarkup(): void {
     <template id="logo-side-row-template">
       <div data-logo-side>
         <span data-logo-side-label></span>
-        <input type="color" data-logo-side-color value="#0f172a" />
+        <input type="color" data-logo-side-color value="#ffffff" />
         ${numeric('data-logo-side-opacity', 0, 1, 0.05, 1)}
         ${numeric('data-logo-side-width', 1, 256, 1, 24)}
       </div>
@@ -367,81 +365,6 @@ describe('the paired numeric controls', () => {
   });
 });
 
-describe('matching the interior', () => {
-  const sideColor = (i: number): HTMLInputElement =>
-    sideRows()[i].querySelector<HTMLInputElement>('[data-logo-side-color]')!;
-
-  it('paints every side with the interior colour when switched on', () => {
-    input('logo-interior-color').value = '#abcdef';
-    change(input('logo-interior-color'));
-
-    input('logo-match-interior').checked = true;
-    change(input('logo-match-interior'));
-
-    expect(sideRows().map((_, i) => sideColor(i).value)).toEqual(Array(6).fill('#abcdef'));
-  });
-
-  it('follows the interior colour while it stays on', () => {
-    input('logo-match-interior').checked = true;
-    change(input('logo-match-interior'));
-
-    input('logo-interior-color').value = '#102030';
-    change(input('logo-interior-color'));
-    expect(sideColor(0).value).toBe('#102030');
-  });
-
-  it('implies "same for all" and takes it out of play', () => {
-    input('logo-uniform-sides').checked = false;
-    input('logo-match-interior').checked = true;
-    change(input('logo-match-interior'));
-
-    // One colour across every side is what matching means, so the choice is
-    // no longer the visitor's to make.
-    expect(input('logo-uniform-sides').checked).toBe(true);
-    expect(input('logo-uniform-sides').disabled).toBe(true);
-  });
-
-  it('disables the per-side swatches, which no longer decide anything', () => {
-    input('logo-match-interior').checked = true;
-    change(input('logo-match-interior'));
-    expect(sideRows().map((_, i) => sideColor(i).disabled)).toEqual(Array(6).fill(true));
-  });
-
-  it('hands the swatches and "same for all" back when switched off', () => {
-    input('logo-match-interior').checked = true;
-    change(input('logo-match-interior'));
-    input('logo-match-interior').checked = false;
-    change(input('logo-match-interior'));
-
-    expect(input('logo-uniform-sides').disabled).toBe(false);
-    expect(sideColor(0).disabled).toBe(false);
-  });
-
-  it('keeps per-side opacity out of it', () => {
-    const opacity = sideRows()[0].querySelector<HTMLInputElement>('[data-logo-side-opacity]')!;
-    opacity.value = '0.4';
-    change(opacity);
-
-    input('logo-match-interior').checked = true;
-    change(input('logo-match-interior'));
-
-    // A band and an interior sharing a colour at different opacities is an
-    // ordinary thing to want.
-    expect(opacity.value).toBe('0.4');
-  });
-
-  it('paints a side added after it was switched on', () => {
-    input('logo-interior-color').value = '#abcdef';
-    change(input('logo-interior-color'));
-    input('logo-match-interior').checked = true;
-    change(input('logo-match-interior'));
-
-    el<HTMLSelectElement>('logo-sides').value = '8';
-    change(el('logo-sides'));
-    expect(sideRows().map((_, i) => sideColor(i).value)).toEqual(Array(8).fill('#abcdef'));
-  });
-});
-
 describe('re-checking "same for all"', () => {
   const widthOf = (i: number): HTMLInputElement =>
     sideRows()[i].querySelector<HTMLInputElement>('[data-logo-side-width]')!;
@@ -511,25 +434,71 @@ describe('re-checking "same for all"', () => {
     expect(vertexRows().map((_, i) => joinOf(i).value)).toEqual(Array(6).fill('bevel'));
   });
 
-  it('restores the interior colour rather than the default when matching', () => {
-    input('logo-interior-color').value = '#abcdef';
-    change(input('logo-interior-color'));
-    scatterSides();
-
-    input('logo-match-interior').checked = true;
-    change(input('logo-match-interior'));
-    // Matching re-checks "same for all" without firing its handler, so the
-    // widths stay; switching the box itself is what resets them.
-    input('logo-uniform-sides').disabled = false;
+  it('restores the default colour along with the rest', () => {
+    const color = sideRows()[0].querySelector<HTMLInputElement>('[data-logo-side-color]')!;
     input('logo-uniform-sides').checked = false;
-    change(input('logo-uniform-sides'));
+    color.value = '#abcdef';
+    change(color);
+
     input('logo-uniform-sides').checked = true;
     change(input('logo-uniform-sides'));
 
     const colors = sideRows().map(
       (row) => row.querySelector<HTMLInputElement>('[data-logo-side-color]')!.value,
     );
-    expect(colors).toEqual(Array(6).fill('#abcdef'));
+    expect(colors).toEqual(Array(6).fill('#ffffff'));
+  });
+});
+
+describe('the boundary list', () => {
+  /** Every row in document order, as the visitor scrolls past them. */
+  const walk = (): string[] =>
+    Array.from(
+      document.querySelectorAll<HTMLElement>('[data-logo-side-label], [data-logo-vertex-label]'),
+    ).map((label) => label.textContent ?? '');
+
+  it('alternates sides and the corner each one ends at', () => {
+    // Side k runs from vertex k to vertex k+1, so walking the outline visits
+    // side 0, then vertex 1 — and the last side closes at vertex 0.
+    expect(walk()).toEqual([
+      'Side 0',
+      'Vertex 1',
+      'Side 1',
+      'Vertex 2',
+      'Side 2',
+      'Vertex 3',
+      'Side 3',
+      'Vertex 4',
+      'Side 4',
+      'Vertex 5',
+      'Side 5',
+      'Vertex 0',
+    ]);
+  });
+
+  it('keeps the join controls addressed by vertex, not by row order', () => {
+    // Vertex 0 is rendered last but is still index 0, so an edit to it has to
+    // land on the first join rather than the last.
+    const last = vertexRows()[5].querySelector<HTMLSelectElement>('[data-logo-vertex-join]')!;
+    input('logo-uniform-joins').checked = false;
+    last.value = 'round';
+    change(last);
+
+    el<HTMLSelectElement>('logo-sides').value = '6';
+    const first = vertexRows()[5].querySelector<HTMLSelectElement>('[data-logo-vertex-join]')!;
+    expect(first.value).toBe('round');
+    expect(
+      vertexRows()
+        .slice(0, 5)
+        .map((row) => row.querySelector<HTMLSelectElement>('[data-logo-vertex-join]')!.value),
+    ).toEqual(Array(5).fill('miter'));
+  });
+
+  it('shows a circle as one edge with no corners at all', () => {
+    el<HTMLSelectElement>('logo-sides').value = '1';
+    change(el('logo-sides'));
+    expect(walk()).toEqual(['Edge']);
+    expect((document.querySelector('[data-logo-vertices]') as HTMLElement).hidden).toBe(true);
   });
 });
 
@@ -596,7 +565,7 @@ describe('style step', () => {
       '#123456',
     );
     expect(sideRows()[0].querySelector<HTMLInputElement>('[data-logo-side-color]')!.value).toBe(
-      '#0f172a',
+      '#ffffff',
     );
   });
 

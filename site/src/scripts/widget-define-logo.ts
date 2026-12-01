@@ -46,7 +46,6 @@ export const REQUIRED_IDS = [
   'logo-interior-color',
   'logo-interior-opacity',
   'logo-manifest',
-  'logo-match-interior',
   'logo-message',
   'logo-param-form',
   'logo-pipeline',
@@ -59,7 +58,6 @@ export const REQUIRED_IDS = [
   'logo-uniform-joins',
   'logo-uniform-sides',
   'logo-vertex-row-template',
-  'logo-vertex-rows',
 ];
 
 const STEP_COUNT = 4;
@@ -71,7 +69,10 @@ const STEP_COUNT = 4;
  */
 const DEFAULT_SIDES = 6;
 
-/** The joins section is addressed by attribute rather than id, so it is checked separately. */
+/**
+ * The "same corners" box, addressed by attribute rather than id so it is
+ * checked separately. A circle has no corners, so it has nothing to set.
+ */
 const VERTEX_SECTION = '[data-logo-vertices]';
 
 /** The numbering diagram for the side count currently chosen. */
@@ -84,8 +85,15 @@ const NUMBERING = '[data-logo-numbering]';
  * a new side appears, and when "same for all" is re-checked over values that
  * have drifted apart.
  */
-const DEFAULT_SIDE_STYLE: SideStyle = { color: '#0f172a', opacity: 1, width: 24 };
+const DEFAULT_SIDE_STYLE: SideStyle = { color: '#ffffff', opacity: 1, width: 24 };
 const DEFAULT_JOIN: JoinStyle = 'miter';
+
+/** The three controls standing for one side's style. */
+interface SideControls {
+  color: HTMLInputElement;
+  opacity: HTMLInputElement;
+  width: HTMLInputElement;
+}
 
 /** The limit each export field counts against, keyed by its `data-logo-count`. */
 const COUNT_MAX: Record<string, number> = {
@@ -115,19 +123,17 @@ export function initDefineLogo(): void {
   const interiorColor = input('logo-interior-color');
   const interiorOpacity = input('logo-interior-opacity');
   const manifest = el('logo-manifest');
-  const matchInterior = input('logo-match-interior');
   const message = el('logo-message');
   const paramForm = el<HTMLFormElement>('logo-param-form');
   const pipelineList = el('logo-pipeline');
   const preview = el<HTMLCanvasElement>('logo-preview');
   const sidesSelect = el<HTMLSelectElement>('logo-sides');
-  const sideRows = el('logo-side-rows');
+  const boundaryRows = el('logo-side-rows');
   const sideTemplate = el<HTMLTemplateElement>('logo-side-row-template');
   const slug = input('logo-slug');
   const stepCount = el('logo-step-count');
   const uniformJoins = input('logo-uniform-joins');
   const uniformSides = input('logo-uniform-sides');
-  const vertexRows = el('logo-vertex-rows');
   const vertexTemplate = el<HTMLTemplateElement>('logo-vertex-row-template');
 
   let sideStyles: SideStyle[] = [];
@@ -142,7 +148,7 @@ export function initDefineLogo(): void {
    * in place. Re-rendering them instead would replace the very slider the
    * pointer is still holding, and the drag would die on the first move.
    */
-  let sideControls: { color: HTMLInputElement; opacity: HTMLInputElement; width: HTMLInputElement }[] = [];
+  let sideControls: SideControls[] = [];
   let joinControls: HTMLSelectElement[] = [];
 
   const sides = (): number => Number(sidesSelect.value);
@@ -231,97 +237,86 @@ export function initDefineLogo(): void {
     });
   };
 
-  const renderSideRows = (): void => {
-    sideRows.replaceChildren();
-    sideControls = sideStyles.map((style, index) => {
-      const row = sideTemplate.content.firstElementChild!.cloneNode(true) as HTMLElement;
-      row.querySelector('[data-logo-side-label]')!.textContent =
-        sides() === 1 ? 'Edge' : `Side ${index}`;
-      const controls = {
-        color: row.querySelector<HTMLInputElement>('[data-logo-side-color]')!,
-        opacity: row.querySelector<HTMLInputElement>('[data-logo-side-opacity]')!,
-        width: row.querySelector<HTMLInputElement>('[data-logo-side-width]')!,
-      };
-      controls.color.value = style.color;
-      controls.opacity.value = String(style.opacity);
-      controls.width.value = String(style.width);
-      // The template holds each numeric field's slider unwired, because this
-      // markup was cloned rather than built by `createNumericField`.
-      linkNumericFields(row);
+  const sideRow = (style: SideStyle, index: number): SideControls => {
+    const row = sideTemplate.content.firstElementChild!.cloneNode(true) as HTMLElement;
+    row.querySelector('[data-logo-side-label]')!.textContent =
+      sides() === 1 ? 'Edge' : `Side ${index}`;
+    const controls = {
+      color: row.querySelector<HTMLInputElement>('[data-logo-side-color]')!,
+      opacity: row.querySelector<HTMLInputElement>('[data-logo-side-opacity]')!,
+      width: row.querySelector<HTMLInputElement>('[data-logo-side-width]')!,
+    };
+    controls.color.value = style.color;
+    controls.opacity.value = String(style.opacity);
+    controls.width.value = String(style.width);
+    // The template holds each numeric field's slider unwired, because this
+    // markup was cloned rather than built by `createNumericField`.
+    linkNumericFields(row);
 
-      const apply = (): void => {
-        const next: SideStyle = {
-          color: controls.color.value,
-          opacity: Number(controls.opacity.value),
-          width: Number(controls.width.value),
-        };
-        // "Same for all" writes every side, which is the common case.
-        if (uniformSides.checked) {
-          sideStyles = sideStyles.map(() => ({ ...next }));
-          showSideStyles();
-        } else sideStyles[index] = next;
-        refresh();
+    const apply = (): void => {
+      const next: SideStyle = {
+        color: controls.color.value,
+        opacity: Number(controls.opacity.value),
+        width: Number(controls.width.value),
       };
-      for (const control of [controls.color, controls.opacity, controls.width]) {
-        control.addEventListener('change', apply);
-      }
-      sideRows.appendChild(row);
-      return controls;
+      // "Same sides" writes every side, which is the common case.
+      if (uniformSides.checked) {
+        sideStyles = sideStyles.map(() => ({ ...next }));
+        showSideStyles();
+      } else sideStyles[index] = next;
+      refresh();
+    };
+    for (const control of [controls.color, controls.opacity, controls.width]) {
+      control.addEventListener('change', apply);
+    }
+    boundaryRows.appendChild(row);
+    return controls;
+  };
+
+  const vertexRow = (index: number): HTMLSelectElement => {
+    const row = vertexTemplate.content.firstElementChild!.cloneNode(true) as HTMLElement;
+    row.querySelector('[data-logo-vertex-label]')!.textContent = `Vertex ${index}`;
+    const select = row.querySelector<HTMLSelectElement>('[data-logo-vertex-join]')!;
+    select.value = vertexJoins[index];
+    select.addEventListener('change', () => {
+      const next = select.value as JoinStyle;
+      if (uniformJoins.checked) {
+        vertexJoins = vertexJoins.map(() => next);
+        showVertexJoins();
+      } else vertexJoins[index] = next;
+      refresh();
     });
-    updateSideControlModes();
+    boundaryRows.appendChild(row);
+    return select;
   };
 
   /**
-   * Reflect "match interior" in the controls themselves.
-   *
-   * Matching means every side carries one colour, so "same for all" is implied
-   * rather than optional, and the per-side swatches no longer decide anything.
-   * Leaving them live would let the UI claim an edit the model would discard.
+   * One list for the whole boundary, in the order it is walked: side 0, the
+   * corner it ends at, side 1, and so on round to the corner where the last
+   * side meets the first. Scrolling the list then follows the outline instead
+   * of asking the reader to hold "vertex 3" in mind across two tables.
    */
-  const updateSideControlModes = (): void => {
-    const matched = matchInterior.checked;
-    if (matched) uniformSides.checked = true;
-    uniformSides.disabled = matched;
-    for (const controls of sideControls) controls.color.disabled = matched;
-  };
-
-  /**
-   * Drive every side's colour from the interior fill.
-   *
-   * Colour only. A band and an interior sharing a colour at different
-   * opacities is an ordinary thing to want, so the opacity sliders stay the
-   * visitor's.
-   */
-  const applyMatchInterior = (): void => {
-    if (!matchInterior.checked) return;
-    sideStyles = sideStyles.map((style) => ({ ...style, color: interiorColor.value }));
-    showSideStyles();
-  };
-
-  const renderVertexRows = (): void => {
-    vertexRows.replaceChildren();
-    // A circle has no vertices, so it has no joins to set.
+  const renderBoundaryRows = (): void => {
+    boundaryRows.replaceChildren();
+    // A circle has no corners, so it has no joins to set.
     document.querySelector<HTMLElement>(VERTEX_SECTION)!.hidden = vertexJoins.length === 0;
 
-    joinControls = vertexJoins.map((join, index) => {
-      const row = vertexTemplate.content.firstElementChild!.cloneNode(true) as HTMLElement;
-      row.querySelector('[data-logo-vertex-label]')!.textContent = `Vertex ${index}`;
-      const select = row.querySelector<HTMLSelectElement>('[data-logo-vertex-join]')!;
-      select.value = join;
-      select.addEventListener('change', () => {
-        const next = select.value as JoinStyle;
-        if (uniformJoins.checked) {
-          vertexJoins = vertexJoins.map(() => next);
-          showVertexJoins();
-        } else vertexJoins[index] = next;
-        refresh();
-      });
-      vertexRows.appendChild(row);
-      return select;
+    joinControls = [];
+    sideControls = sideStyles.map((style, index) => {
+      const controls = sideRow(style, index);
+      if (vertexJoins.length > 0) {
+        // Side k runs from vertex k to vertex k+1, so the corner that follows
+        // it is k+1 — and the last side's corner is vertex 0, where it closes.
+        // Stored by vertex index, not by row order, so `joinControls` stays
+        // aligned with `vertexJoins` despite the rotation.
+        const corner = (index + 1) % vertexJoins.length;
+        joinControls[corner] = vertexRow(corner);
+      }
+      return controls;
     });
   };
 
-  /** The vertex counterpart of `showSideStyles`. */
+  /** The corner counterpart of `showSideStyles`. */
   const showVertexJoins = (): void => {
     joinControls.forEach((select, index) => {
       select.value = vertexJoins[index];
@@ -329,11 +324,11 @@ export function initDefineLogo(): void {
   };
 
   /**
-   * Whether the per-side and per-vertex values currently agree.
+   * Whether the per-side and per-corner values currently agree.
    *
-   * Re-checking "same for all" over values that have drifted apart cannot
-   * elect one row's value as the winner — there is no principled way to pick
-   * which side wins — so it puts them all back to the defaults instead.
+   * Re-checking a "same" box over values that have drifted apart cannot elect
+   * one row's value as the winner — there is no principled way to pick which
+   * side wins — so it puts them all back to the defaults instead.
    */
   const sidesAgree = (): boolean =>
     sideStyles.every(
@@ -647,22 +642,14 @@ export function initDefineLogo(): void {
 
   sidesSelect.addEventListener('change', () => {
     syncLists();
-    renderSideRows();
-    renderVertexRows();
+    renderBoundaryRows();
     showNumbering();
-    refresh();
-  });
-
-  matchInterior.addEventListener('change', () => {
-    updateSideControlModes();
-    applyMatchInterior();
     refresh();
   });
 
   uniformSides.addEventListener('change', () => {
     if (!uniformSides.checked || sidesAgree()) return;
     sideStyles = sideStyles.map(() => ({ ...DEFAULT_SIDE_STYLE }));
-    applyMatchInterior();
     showSideStyles();
     refresh();
   });
@@ -674,14 +661,7 @@ export function initDefineLogo(): void {
     refresh();
   });
 
-  // The interior colour is handled on its own, because "match interior" has to
-  // follow it before anything is redrawn.
-  interiorColor.addEventListener('change', () => {
-    applyMatchInterior();
-    refresh();
-  });
-
-  for (const field of [canvasColor, canvasOpacity, interiorOpacity]) {
+  for (const field of [canvasColor, canvasOpacity, interiorColor, interiorOpacity]) {
     field.addEventListener('change', refresh);
   }
   curveResolution.addEventListener('change', refresh);
@@ -695,8 +675,7 @@ export function initDefineLogo(): void {
 
   sidesSelect.value = String(DEFAULT_SIDES);
   syncLists();
-  renderSideRows();
-  renderVertexRows();
+  renderBoundaryRows();
   renderPipeline();
   showNumbering();
   showStep(1);

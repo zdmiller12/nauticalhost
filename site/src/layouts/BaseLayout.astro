@@ -6,9 +6,16 @@ import '../styles/global.css';
 interface Props {
   title: string;
   description?: string;
+  /**
+   * Widen the content column. For pages that are a tool rather than prose:
+   * `max-w-3xl` is a comfortable measure for reading and a tight one for a
+   * form with a sidebar beside it.
+   */
+  wide?: boolean;
 }
 
-const { title, description = 'Zack Miller — engineer, builder.' } = Astro.props;
+const { title, description = 'Zack Miller — engineer, builder.', wide = false } = Astro.props;
+const measure = wide ? 'max-w-5xl' : 'max-w-3xl';
 ---
 <!doctype html>
 <html lang="en">
@@ -28,7 +35,7 @@ const { title, description = 'Zack Miller — engineer, builder.' } = Astro.prop
   </head>
   <body class="flex min-h-screen flex-col bg-paper font-sans text-ink">
     <Header />
-    <main class="mx-auto w-full max-w-3xl flex-1 px-4 py-12">
+    <main class={`mx-auto w-full ${measure} flex-1 px-4 py-12`}>
       <slot />
     </main>
     <Footer />
