@@ -10,10 +10,12 @@
   alphabetical position rather than appending them.
 - **Money is integer minor units.** Never hold a currency amount in a float;
   see `src/lib/balance-accounts.ts`.
-- **Every page shares one measure.** `BaseLayout` is `max-w-3xl` and takes no
-  width option; the nav starts on the same line. A page that needs more room
-  borrows the left margin (see the Widgets sidebar's `gutter:absolute
-  gutter:right-full`), never a wider column.
+- **Every page shares one measure, and one left edge.** `BaseLayout` is
+  `max-w-3xl` and takes no width option; the nav starts on the same line. A
+  page that needs more room borrows the left margin (see the Widgets
+  sidebar's `gutter:absolute gutter:right-full`), never a wider column — and
+  when the margin is too narrow to borrow, the borrower stacks *above* the
+  content rather than beside it, so the line never moves.
 - **Widgets are registry-driven.** A widget is an entry in `WIDGETS`
   (`src/lib/widgets.ts`) plus a `WidgetPanel` block plus its own
   `src/scripts/widget-<id>.ts` that `widgets-client.ts` calls;

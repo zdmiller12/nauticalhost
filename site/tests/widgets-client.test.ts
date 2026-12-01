@@ -1,10 +1,15 @@
 // @vitest-environment happy-dom
+import { readFile } from 'node:fs/promises';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-// Stubs matchMedia so tests can pick desktop or mobile deterministically,
-// independent of whatever happy-dom's default viewport happens to report.
-function stubMatchMedia(matches: boolean): void {
-  window.matchMedia = vi.fn().mockReturnValue({ matches } as MediaQueryList);
+// Stubs matchMedia so tests can pick a viewport deterministically, independent
+// of whatever happy-dom's default happens to report. The script asks two
+// different questions ("is this a phone", "is the list in the margin"), so a
+// test can either answer both the same way with a boolean or answer them
+// separately with a predicate.
+function stubMatchMedia(matches: boolean | ((query: string) => boolean)): void {
+  const answer = typeof matches === 'boolean' ? () => matches : matches;
+  window.matchMedia = vi.fn((query: string) => ({ matches: answer(query) }) as MediaQueryList);
 }
 
 // Mirrors the parts of src/pages/widgets.astro the client script binds to.
@@ -236,13 +241,13 @@ describe('widgets-client', () => {
     ).toBe('false');
   });
 
-  it('leaves the sidebar list expanded after a selection on desktop', () => {
+  it('leaves the sidebar list expanded after a selection while it is in the margin', () => {
     const otherCard = document.querySelector('[data-widget-card="other"]') as HTMLButtonElement;
     otherCard.dispatchEvent(new Event('click', { bubbles: true }));
     expect(document.getElementById('widget-list')!.hidden).toBe(false);
   });
 
-  it('collapses the sidebar list after a selection on mobile', async () => {
+  it('collapses the sidebar list after a selection once it nests above the panel', async () => {
     stubMatchMedia(false);
     renderMarkup();
     await loadModule();
@@ -251,7 +256,7 @@ describe('widgets-client', () => {
     expect(document.getElementById('widget-list')!.hidden).toBe(true);
   });
 
-  it('starts with the sidebar list collapsed on mobile', async () => {
+  it('starts with the sidebar list collapsed on a phone', async () => {
     stubMatchMedia(false);
     renderMarkup();
     await loadModule();
@@ -259,6 +264,24 @@ describe('widgets-client', () => {
     expect(
       document.querySelector('[data-widget-sidebar-toggle]')!.getAttribute('aria-expanded'),
     ).toBe('false');
+  });
+
+  /*
+    The band between the two widths — too wide to be a phone, too narrow for
+    the list to live in the margin. The list is nested above the panel here,
+    so it should be open on arrival (there is room to show it) and put itself
+    away once a widget is chosen (it is sitting on top of that widget).
+  */
+  it('starts open but collapses on selection while nested above the panel', async () => {
+    stubMatchMedia((query) => query === '(min-width: 768px)');
+    renderMarkup();
+    await loadModule();
+    const list = document.getElementById('widget-list')!;
+    expect(list.hidden).toBe(false);
+
+    const otherCard = document.querySelector('[data-widget-card="other"]') as HTMLButtonElement;
+    otherCard.dispatchEvent(new Event('click', { bubbles: true }));
+    expect(list.hidden).toBe(true);
   });
 
   it('toggles the sidebar list open and shut via the toggle button', () => {
@@ -276,5 +299,33 @@ describe('widgets-client', () => {
   it('does nothing when the widgets markup is absent', async () => {
     document.body.innerHTML = '<div>not the widgets page</div>';
     await expect(loadModule()).resolves.toBeUndefined();
+  });
+
+  /*
+    The width at which the list leaves the column lives in the stylesheet —
+    the layout is CSS — but the script has to collapse the list at exactly
+    the same width, or there is a band where the list sits above the panel
+    and stays open on top of it. Two files, one number: pin them together.
+  */
+  it('collapses at the same width the stylesheet moves the list out of the column', async () => {
+    const { GUTTER_QUERY } = await import('../src/scripts/widgets-client');
+    const css = await readFile('src/styles/global.css', 'utf8');
+    const declared = /--breakpoint-gutter:\s*([^;]+);/.exec(css);
+    expect(declared).not.toBeNull();
+    expect(GUTTER_QUERY).toBe(`(min-width: ${declared![1].trim()})`);
+  });
+
+  it('asks for that width, not some other breakpoint, when a widget is picked', async () => {
+    const asked = vi.fn().mockReturnValue({ matches: true } as MediaQueryList);
+    window.matchMedia = asked;
+    renderMarkup();
+    await loadModule();
+    asked.mockClear();
+
+    const otherCard = document.querySelector('[data-widget-card="other"]') as HTMLButtonElement;
+    otherCard.dispatchEvent(new Event('click', { bubbles: true }));
+
+    const { GUTTER_QUERY } = await import('../src/scripts/widgets-client');
+    expect(asked).toHaveBeenCalledWith(GUTTER_QUERY);
   });
 });

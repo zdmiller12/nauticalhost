@@ -118,8 +118,19 @@ persisted across loads).
     full 768px with nothing moved. Its contents are right-justified so the
     list reads toward the panel it controls, and the current item's clay
     accent moves to its right edge for the same reason. Narrower than
-    `gutter` there is no margin to borrow, so the list drops back into the
-    column and the row is a plain flex pair again.
+    `gutter` there is no margin to borrow, so the list nests back inside the
+    column — **above** the panel, never beside it. A column beside the panel
+    would push the panel off the shared line, which is the one thing the
+    arrangement exists to protect, so the panel's left edge is the same at
+    every width from 360px up.
+  - **The list's two behaviours key off two different widths**, because they
+    answer different questions. Whether it is open on arrival is about room
+    to show it, so only a phone (`768px`) starts it collapsed. Whether
+    picking a widget puts it away is about where it sits: out in the margin
+    it costs the widget nothing and stays open; nested above the panel it is
+    on top of the widget you just chose, so it tucks away. That second
+    threshold is `GUTTER_QUERY` in `widgets-client.ts`, and a test pins it to
+    `--breakpoint-gutter` so the script and the stylesheet cannot drift.
   - The collapse arrows are pinned to whichever edge of the list does not move
     when it collapses — the left edge in the column, the right edge out in the
     margin — so `<<<` and `>>>` never jump.
