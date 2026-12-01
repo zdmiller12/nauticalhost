@@ -28,6 +28,11 @@ const { title, description = 'Zack Miller — engineer, builder.' } = Astro.prop
   </head>
   <body class="flex min-h-screen flex-col bg-paper font-sans text-ink">
     <Header />
+    {/*
+      One measure for every page. The column's left edge is a line the whole
+      site shares with the nav above it; anything that wants more room borrows
+      the margin rather than moving the line.
+    */}
     <main class="mx-auto w-full max-w-3xl flex-1 px-4 py-12">
       <slot />
     </main>

@@ -1,0 +1,74 @@
+---
+/**
+ * The page-authored half of the numeric-field pair. The DOM here mirrors
+ * `createNumericField` in `src/lib/numeric-field.ts`, which builds the same
+ * thing for controls that only exist at run time; `linkNumericField` wires
+ * either one.
+ *
+ * Only the number input carries `min`/`max`/`step`. The slider and the two end
+ * labels take their values from it when the page is wired, so a range is
+ * written here once and cannot drift.
+ *
+ * Both layouts are one DOM in two grids, so only the placement differs:
+ *
+ * - stacked — caption and input on the first row, slider spanning beneath. The
+ *   input sits hard against the grid's right edge, which is what lets a colour
+ *   swatch above it line up.
+ * - `inline` — caption, input and slider on one line, for rows that repeat;
+ *   six sides at three lines each is a lot of scrolling. Its first two columns
+ *   are fixed widths rather than `auto` because each field is its own grid:
+ *   sized to content, "Opacity" and "Width" would each set their own column
+ *   and the inputs under them would not line up.
+ *
+ * The default slot sits beside the caption, which is where a `HelpTip` goes.
+ * Any other attribute passes through to the number input, which is how a
+ * caller tags it — `data-logo-side-width` and the like. `aria-label` is one of
+ * them: it defaults to the visible caption, and is worth overriding wherever
+ * the caption is only unambiguous next to a heading, as several "Opacity"
+ * fields on one step are.
+ */
+interface Props {
+  id?: string;
+  inline?: boolean;
+  label: string;
+  max: number;
+  min: number;
+  step: number;
+  value: number;
+  [attribute: string]: unknown;
+}
+
+const { id, inline = false, label, max, min, step, value, ...rest } = Astro.props;
+
+const wrapper = inline
+  ? 'grid grid-cols-[4rem_5rem_minmax(0,1fr)] items-center gap-3 text-sm'
+  : 'grid grid-cols-[minmax(0,1fr)_6rem] items-baseline gap-x-3 gap-y-1 text-sm';
+const track = inline ? 'flex items-center gap-2' : 'col-span-2 flex items-center gap-2';
+const limit = 'shrink-0 text-xs tabular-nums text-ink-muted';
+---
+<div class={wrapper} data-numeric>
+  <span>{label}<slot /></span>
+  <input
+    id={id}
+    aria-label={label}
+    {...rest}
+    type="number"
+    max={max}
+    min={min}
+    step={step}
+    value={value}
+    data-numeric-input
+    class="w-full rounded border border-line bg-paper px-2 py-1 text-ink"
+  />
+  <div class={track}>
+    <span data-numeric-low class={limit}></span>
+    <input
+      type="range"
+      aria-hidden="true"
+      tabindex="-1"
+      data-numeric-range
+      class="min-w-0 flex-1"
+    />
+    <span data-numeric-high class={limit}></span>
+  </div>
+</div>

@@ -1,25 +1,35 @@
 // @vitest-environment happy-dom
+import { readFile } from 'node:fs/promises';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+
+// Stubs matchMedia so tests can pick a viewport deterministically, independent
+// of whatever happy-dom's default happens to report. The script asks two
+// different questions ("is this a phone", "is the list in the margin"), so a
+// test can either answer both the same way with a boolean or answer them
+// separately with a predicate.
+function stubMatchMedia(matches: boolean | ((query: string) => boolean)): void {
+  const answer = typeof matches === 'boolean' ? () => matches : matches;
+  window.matchMedia = vi.fn((query: string) => ({ matches: answer(query) }) as MediaQueryList);
+}
 
 // Mirrors the parts of src/pages/widgets.astro the client script binds to.
 function renderMarkup(): void {
   document.body.innerHTML = `
-    <ul>
-      <li>
-        <button type="button" data-widget-card="balance-accounts" aria-expanded="true"
-                aria-controls="widget-panel-balance-accounts">Balance Accounts
-          <span data-widget-chevron>&#9656;</span>
-        </button>
-        <p data-widget-summary="balance-accounts">Distribute a sum.</p>
-      </li>
-      <li>
-        <button type="button" data-widget-card="other" aria-expanded="false"
-                aria-controls="widget-panel-other">Other
-          <span data-widget-chevron>&#9656;</span>
-        </button>
-        <p data-widget-summary="other" hidden>Something else.</p>
-      </li>
-    </ul>
+    <nav>
+      <button type="button" data-widget-sidebar-toggle aria-expanded="true" aria-controls="widget-list">
+        Widgets
+      </button>
+      <ul id="widget-list">
+        <li>
+          <button type="button" data-widget-card="balance-accounts" aria-current="true"
+                  aria-controls="widget-panel-balance-accounts">Balance Accounts</button>
+        </li>
+        <li>
+          <button type="button" data-widget-card="other" aria-current="false"
+                  aria-controls="widget-panel-other">Other</button>
+        </li>
+      </ul>
+    </nav>
     <section id="widget-panel-balance-accounts" data-widget-panel="balance-accounts">
       <select id="currency">
         <option value="USD" selected>USD</option>
@@ -82,6 +92,7 @@ function addAccount(): void {
 
 describe('widgets-client', () => {
   beforeEach(async () => {
+    stubMatchMedia(true);
     renderMarkup();
     await loadModule();
   });
@@ -224,23 +235,97 @@ describe('widgets-client', () => {
     otherCard.dispatchEvent(new Event('click', { bubbles: true }));
     expect(document.getElementById('widget-panel-other')!.hidden).toBe(false);
     expect(document.getElementById('widget-panel-balance-accounts')!.hidden).toBe(true);
-    expect(otherCard.getAttribute('aria-expanded')).toBe('true');
+    expect(otherCard.getAttribute('aria-current')).toBe('true');
     expect(
-      document.querySelector('[data-widget-card="balance-accounts"]')!.getAttribute('aria-expanded'),
+      document.querySelector('[data-widget-card="balance-accounts"]')!.getAttribute('aria-current'),
     ).toBe('false');
   });
 
-  it('reveals the selected widget summary and collapses the previous one', () => {
+  it('leaves the sidebar list expanded after a selection while it is in the margin', () => {
     const otherCard = document.querySelector('[data-widget-card="other"]') as HTMLButtonElement;
     otherCard.dispatchEvent(new Event('click', { bubbles: true }));
-    expect((document.querySelector('[data-widget-summary="other"]') as HTMLElement).hidden).toBe(false);
+    expect(document.getElementById('widget-list')!.hidden).toBe(false);
+  });
+
+  it('collapses the sidebar list after a selection once it nests above the panel', async () => {
+    stubMatchMedia(false);
+    renderMarkup();
+    await loadModule();
+    const otherCard = document.querySelector('[data-widget-card="other"]') as HTMLButtonElement;
+    otherCard.dispatchEvent(new Event('click', { bubbles: true }));
+    expect(document.getElementById('widget-list')!.hidden).toBe(true);
+  });
+
+  it('starts with the sidebar list collapsed on a phone', async () => {
+    stubMatchMedia(false);
+    renderMarkup();
+    await loadModule();
+    expect(document.getElementById('widget-list')!.hidden).toBe(true);
     expect(
-      (document.querySelector('[data-widget-summary="balance-accounts"]') as HTMLElement).hidden,
-    ).toBe(true);
+      document.querySelector('[data-widget-sidebar-toggle]')!.getAttribute('aria-expanded'),
+    ).toBe('false');
+  });
+
+  /*
+    The band between the two widths — too wide to be a phone, too narrow for
+    the list to live in the margin. The list is nested above the panel here,
+    so it should be open on arrival (there is room to show it) and put itself
+    away once a widget is chosen (it is sitting on top of that widget).
+  */
+  it('starts open but collapses on selection while nested above the panel', async () => {
+    stubMatchMedia((query) => query === '(min-width: 768px)');
+    renderMarkup();
+    await loadModule();
+    const list = document.getElementById('widget-list')!;
+    expect(list.hidden).toBe(false);
+
+    const otherCard = document.querySelector('[data-widget-card="other"]') as HTMLButtonElement;
+    otherCard.dispatchEvent(new Event('click', { bubbles: true }));
+    expect(list.hidden).toBe(true);
+  });
+
+  it('toggles the sidebar list open and shut via the toggle button', () => {
+    const toggle = document.querySelector('[data-widget-sidebar-toggle]') as HTMLButtonElement;
+    const list = document.getElementById('widget-list')!;
+    expect(list.hidden).toBe(false);
+    toggle.dispatchEvent(new Event('click', { bubbles: true }));
+    expect(list.hidden).toBe(true);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    toggle.dispatchEvent(new Event('click', { bubbles: true }));
+    expect(list.hidden).toBe(false);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
   });
 
   it('does nothing when the widgets markup is absent', async () => {
     document.body.innerHTML = '<div>not the widgets page</div>';
     await expect(loadModule()).resolves.toBeUndefined();
+  });
+
+  /*
+    The width at which the list leaves the column lives in the stylesheet —
+    the layout is CSS — but the script has to collapse the list at exactly
+    the same width, or there is a band where the list sits above the panel
+    and stays open on top of it. Two files, one number: pin them together.
+  */
+  it('collapses at the same width the stylesheet moves the list out of the column', async () => {
+    const { GUTTER_QUERY } = await import('../src/scripts/widgets-client');
+    const css = await readFile('src/styles/global.css', 'utf8');
+    const declared = /--breakpoint-gutter:\s*([^;]+);/.exec(css);
+    expect(declared).not.toBeNull();
+    expect(GUTTER_QUERY).toBe(`(min-width: ${declared![1].trim()})`);
+  });
+
+  it('asks for that width, not some other breakpoint, when a widget is picked', async () => {
+    const asked = vi.fn().mockReturnValue({ matches: true } as MediaQueryList);
+    window.matchMedia = asked;
+    renderMarkup();
+    await loadModule();
+    asked.mockClear();
+
+    const otherCard = document.querySelector('[data-widget-card="other"]') as HTMLButtonElement;
+    otherCard.dispatchEvent(new Event('click', { bubbles: true }));
+
+    const { GUTTER_QUERY } = await import('../src/scripts/widgets-client');
+    expect(asked).toHaveBeenCalledWith(GUTTER_QUERY);
   });
 });
