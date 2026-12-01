@@ -45,8 +45,8 @@ export const WIDGETS: Widget[] = [
   {
     id: 'define-logo',
     intro:
-      'Favicon sizes follow the set produced by the Python package <a href="https://pypi.org/project/favicons/" target="_blank" rel="noopener noreferrer" class="underline hover:text-clay">favicons</a>, with a multi-size <code>.ico</code> in place of its single 64×64.',
-    introLabel: 'What the favicon set is based on',
+      'Pick a polygon or circle, shape and transform it, then export SVG, PNG, and a favicon set as one ZIP — sizes follow the <a href="https://pypi.org/project/favicons/" target="_blank" rel="noopener noreferrer" class="underline hover:text-clay">favicons</a> package. Inspired by <a href="https://www.powerlanguage.co.uk/" target="_blank" rel="noopener noreferrer" class="underline hover:text-clay">Josh Wardle</a>’s small web toys; still a work in progress.',
+    introLabel: 'What this widget does, and where it came from',
     name: 'Define a Logo',
     summary:
       'Build a mark from a polygon or circle, transform it, and download SVG, PNG, and a full favicon set as one ZIP.',

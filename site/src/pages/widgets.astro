@@ -20,7 +20,10 @@ import {
   DESCRIPTION_MAX,
   SLUG_MAX,
   SLUG_PATTERN,
+  renderDefinitionYaml,
 } from '../lib/logo/definition';
+import { renderSvg } from '../lib/logo/render-svg';
+import { SAMPLE_LOGOS } from '../lib/logo/samples';
 import { DEFAULT_MITER_LIMIT, castStroke, type JoinStyle } from '../lib/logo/stroke';
 import { runPipeline } from '../lib/logo/transform';
 import { WIDGETS } from '../lib/widgets';
@@ -258,6 +261,34 @@ const pipelineStages = (() => {
     };
   });
 })();
+
+// --- What the tool can produce -----------------------------------------------
+
+const logoExamples = SAMPLE_LOGOS.map((sample) => {
+  const { canvas, curveResolution, dissolveBand, interior, shape, transformations } =
+    sample.definition;
+  const cast = castStroke({
+    circumradius: shape.circumradius,
+    curveResolution,
+    miterLimit: DEFAULT_MITER_LIMIT,
+    sideStyles: shape.sideStyles,
+    sides: shape.sides,
+    vertexJoins: shape.vertexJoins,
+  });
+  if (!cast.ok) throw new Error(`Example "${sample.slug}" could not be cast: ${cast.error}`);
+
+  const pipeline = runPipeline(cast.value, transformations, curveResolution);
+  if (!pipeline.ok) {
+    throw new Error(`Example "${sample.slug}" failed its pipeline: ${pipeline.error}`);
+  }
+
+  return {
+    description: sample.description,
+    slug: sample.slug,
+    svg: renderSvg(pipeline.value, { canvas, definition: sample, dissolveBand, interior }),
+    yaml: renderDefinitionYaml(sample),
+  };
+});
 ---
 <BaseLayout title="Widgets" description="Small calculation tools by Zack Miller.">
   <h1 class="text-2xl font-semibold">Widgets</h1>
@@ -383,6 +414,34 @@ const pipelineStages = (() => {
   </WidgetPanel>
 
   <WidgetPanel widgetId="define-logo" hidden>
+    {/*
+      A gallery of worked examples, ahead of the controls: seeing what the
+      pipeline can produce is more convincing than a paragraph about it, and
+      each mark here is just a definition a visitor could build themselves.
+      Every SVG and every YAML block below is generated at build time from
+      `SAMPLE_LOGOS` by the same functions the widget itself calls — nothing
+      here is hand-drawn or hand-typed.
+    */}
+    <div class="mt-4 border-b border-line pb-5">
+      <h3 class="font-medium">Examples</h3>
+      <ul class="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3">
+        {logoExamples.map((example) => (
+          <li class="rounded border border-line p-3">
+            <div
+              class="flex items-center justify-center rounded bg-paper [&_svg]:h-24 [&_svg]:w-24"
+              set:html={example.svg}
+            />
+            <p class="mt-2 text-sm font-medium">{example.slug}</p>
+            <p class="mt-1 text-xs text-ink-muted">{example.description}</p>
+            <details class="mt-2 text-xs">
+              <summary class="cursor-pointer text-ink-muted hover:text-clay">YAML</summary>
+              <pre class="mt-1 overflow-x-auto rounded bg-line/25 p-2"><code>{example.yaml}</code></pre>
+            </details>
+          </li>
+        ))}
+      </ul>
+    </div>
+
     {/*
       The preview sits above the steps rather than beside them. Pinned
       alongside, it took a column the controls needed; and both things in this
@@ -529,7 +588,7 @@ const pipelineStages = (() => {
       </div>
     </div>
 
-    <ol id="logo-steps" class="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-muted">
+    <ol id="logo-steps" class="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-base text-ink-muted">
       {steps.map((step) => (
         <li>
           <button
@@ -826,7 +885,7 @@ const pipelineStages = (() => {
             <span class="text-ink-muted">
               Required, up to {SLUG_MAX} characters. Lowercase letters and digits in
               words joined by single hyphens — <code>sea-mark-2</code>, not{' '}
-              <code>Sea Mark</code>. Names every file in the ZIP.
+              <code>Sea Mark</code>. Used for file metadata and naming.
             </span>
           </label>
         </div>
