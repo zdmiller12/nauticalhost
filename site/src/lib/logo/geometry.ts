@@ -1,5 +1,5 @@
 /**
- * Base geometry for the Define a Logo widget: points, rings, the base shape's
+ * Base geometry for the Definicon widget: points, rings, the base shape's
  * vertex numbering, arc flattening, and the line primitives the casting and
  * transformation modules both need.
  *

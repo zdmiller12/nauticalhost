@@ -43,11 +43,11 @@ export const WIDGETS: Widget[] = [
       'Distribute a sum across several accounts so their totals end up equal — or as close to equal as the money allows.',
   },
   {
-    id: 'define-logo',
+    id: 'definicon',
     intro:
       '<blockquote class="border-l-4 border-clay pl-4 italic text-gray-600">Still a work in progress...</blockquote> <br> <p><i>Definicon</i> (/dɪˈfaɪnɪkɑːn/) is an attempt at standardized iconography. Inspired by <a href="https://www.powerlanguage.co.uk/" target="_blank" rel="noopener noreferrer" class="underline hover:text-clay">Josh Wardle</a>’s work, <i>Definicon</i> outlines a protocol to improve accessibility and reproduction of icons, or <i>marks</i>. <br><br> Begin with a disciplined shape — a regular polygon or a circle — and apply initial styling to its sides and vertices. Then define a limited sequence of transformations to render a final mark, which exports as a ZIP that includes an SVG, three PNG sizes, a full <a href="https://developer.mozilla.org/en-US/docs/Glossary/Favicon" target="_blank" rel="noopener noreferrer" class="underline hover:text-clay">favicon</a> set, and a <i>Definicon</i> YAML from which all other resources can be generated.</p>',
     introLabel: 'What this widget does, and where it came from',
-    name: 'Define a Logo',
+    name: 'Definicon',
     summary:
       'Build a mark from a polygon or circle, transform it, and download SVG, PNG, and a full favicon set as one ZIP.',
   },

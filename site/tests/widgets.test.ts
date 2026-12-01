@@ -3,7 +3,7 @@ import { WIDGETS } from '../src/lib/widgets';
 
 describe('WIDGETS', () => {
   it('registers both widgets in display order', () => {
-    expect(WIDGETS.map((w) => w.id)).toEqual(['balance-accounts', 'define-logo']);
+    expect(WIDGETS.map((w) => w.id)).toEqual(['balance-accounts', 'definicon']);
   });
 
   it('gives every widget a name and a summary for its catalog card', () => {
@@ -26,8 +26,8 @@ describe('WIDGETS', () => {
     );
   });
 
-  it('credits Josh Wardle in the define-logo intro', () => {
-    const intro = WIDGETS.find((w) => w.id === 'define-logo')?.intro ?? '';
+  it('credits Josh Wardle in the definicon intro', () => {
+    const intro = WIDGETS.find((w) => w.id === 'definicon')?.intro ?? '';
     expect(intro).toContain('Josh Wardle');
     expect(intro).toContain('https://www.powerlanguage.co.uk/');
   });

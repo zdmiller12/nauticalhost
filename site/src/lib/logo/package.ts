@@ -57,7 +57,7 @@ export const ICO_SIZES: readonly number[] = [16, 32, 48];
 /** Small, medium, large. */
 export const PNG_SIZES: readonly number[] = [256, 512, 1024];
 
-const SOFTWARE = 'nauticalhost — Define a Logo';
+const SOFTWARE = 'nauticalhost — Definicon';
 
 /**
  * The `<link>` and `<meta>` tags `favicons` emits alongside its images.

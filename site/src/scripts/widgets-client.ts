@@ -1,6 +1,6 @@
 import { initHelpTips } from '../lib/help-tip';
 import { initBalanceAccounts } from './widget-balance-accounts';
-import { initDefineLogo } from './widget-define-logo';
+import { initDefinicon } from './widget-definicon';
 
 /**
  * Entry point for the Widgets space: panel switching, then one init call per
@@ -58,4 +58,4 @@ if (sidebar) {
 
 initHelpTips(document);
 initBalanceAccounts();
-initDefineLogo();
+initDefinicon();

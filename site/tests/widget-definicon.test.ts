@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { PNG_SIGNATURE, pngChunk } from '../src/lib/logo/binary';
 import { CATALOG } from '../src/lib/logo/catalog';
-import { REQUIRED_IDS, initDefineLogo } from '../src/scripts/widget-define-logo';
+import { REQUIRED_IDS, initDefinicon } from '../src/scripts/widget-definicon';
 
 /** A structurally valid PNG, so the real metadata splicing path runs. */
 function fakePng(): Uint8Array {
@@ -54,7 +54,7 @@ function renderMarkup(): void {
     .join('');
 
   document.body.innerHTML = `
-    <section data-widget-panel="define-logo">
+    <section data-widget-panel="definicon">
       <ol id="logo-steps">
         ${[1, 2, 3, 4].map((n) => `<li><button type="button" data-logo-tab="${n}">${n}</button></li>`).join('')}
       </ol>
@@ -172,7 +172,7 @@ beforeEach(() => {
   });
 
   renderMarkup();
-  initDefineLogo();
+  initDefinicon();
 });
 
 afterEach(() => {
@@ -218,17 +218,17 @@ describe('the markup contract', () => {
 
   it('stays inert when the widget is not on the page', () => {
     document.body.innerHTML = '<div>not the widgets page</div>';
-    expect(() => initDefineLogo()).not.toThrow();
+    expect(() => initDefinicon()).not.toThrow();
   });
 
   it('stays inert when one required element is missing', () => {
     el('logo-preview').remove();
-    expect(() => initDefineLogo()).not.toThrow();
+    expect(() => initDefinicon()).not.toThrow();
   });
 
   it('stays inert without the joins section it addresses by attribute', () => {
     document.querySelector('[data-logo-vertices]')!.remove();
-    expect(() => initDefineLogo()).not.toThrow();
+    expect(() => initDefinicon()).not.toThrow();
   });
 });
 

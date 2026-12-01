@@ -102,7 +102,7 @@ const COUNT_MAX: Record<string, number> = {
   slug: SLUG_MAX,
 };
 
-export function initDefineLogo(): void {
+export function initDefinicon(): void {
   if (
     REQUIRED_IDS.some((id) => document.getElementById(id) === null) ||
     document.querySelector(VERTEX_SECTION) === null

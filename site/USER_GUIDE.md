@@ -79,7 +79,7 @@ persisted across loads).
   digits read from `Intl` (2 for USD, 0 for JPY, 3 for KWD). Whatever can't be
   split into whole units is reported as **Amount Not Distributed** rather than
   being handed to an arbitrary account.
-- **Define a Logo** (widget #2) builds a mark from a regular polygon or circle
+- **Definicon** (widget #2) builds a mark from a regular polygon or circle
   and downloads it as one ZIP: SVG, PNG at 256/512/1024, the twenty-PNG favicon
   set `favicons.Favicons` emits plus a multi-size `favicon.ico`, a
   `favicon-links.html` snippet, and a YAML definition file. Four steps — shape,
@@ -300,7 +300,7 @@ Current state, so nobody has to rediscover it:
   has `bullets: []`, so the job renders as a title/organization/date line only.
 - **Widgets, phase 2:** per-account priority weighting for Balance Accounts
   (distribute unevenly on purpose) is deliberately deferred — today every
-  account is filled toward the same waterline. For Define a Logo, three things
+  account is filled toward the same waterline. For Definicon, three things
   are deliberately out of scope: boolean operations (union, difference,
   intersection) and the non-convex shapes they would unlock — stars, rings,
   cutouts; re-importing a downloaded YAML definition back into the widget; and
