@@ -126,4 +126,26 @@ export const SAMPLE_LOGOS: LogoDefinition[] = [
       'A triangle stretched, turned, pulled in, and simplified — the longest pipeline here, four steps deep.',
     slug: 'regatta-burst',
   },
+  {
+    author: '',
+    date: '2026-12-01',
+    definition: {
+      canvas: { color: '#121212', opacity: 1, size: 1024 },
+      curveResolution: 0.25,
+      dissolveBand: false,
+      interior: { color: '#f4a259', opacity: 1 },
+      shape: {
+        circumradius: 390,
+        sideStyles: Array.from({ length: 7 }, () => ({ color: '#e63946', opacity: 1, width: 55 })),
+        sides: 7,
+        vertexJoins: Array.from({ length: 7 }, () => 'bevel' as const),
+      },
+      transformations: [
+        { op: 'rotate', params: { degrees: 180 / 7 } },
+        { op: 'cornerRadius', params: { radius: 30 } },
+      ],
+    },
+    description: 'A heptagon on near-black, turned to stand on a flat and lightly filleted.',
+    slug: 'night-signal',
+  },
 ];

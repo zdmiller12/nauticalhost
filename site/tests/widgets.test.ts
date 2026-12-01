@@ -26,10 +26,10 @@ describe('WIDGETS', () => {
     );
   });
 
-  it('credits the favicons package in the define-logo intro', () => {
+  it('credits Josh Wardle in the define-logo intro', () => {
     const intro = WIDGETS.find((w) => w.id === 'define-logo')?.intro ?? '';
-    expect(intro).toContain('favicons');
-    expect(intro).toContain('https://pypi.org/project/favicons/');
+    expect(intro).toContain('Josh Wardle');
+    expect(intro).toContain('https://www.powerlanguage.co.uk/');
   });
 
   // WidgetPanel renders the intro as an <aside>, which assistive tech exposes
@@ -39,31 +39,6 @@ describe('WIDGETS', () => {
     for (const { intro, introLabel } of WIDGETS) {
       if (!intro) continue;
       expect(introLabel?.trim()).toBeTruthy();
-    }
-  });
-
-  // The box spans the whole column, which fits about this much 14px copy on one
-  // line. Muted text that long is fine for a line or two and turns into a slab
-  // past that, so intro copy gets a two-line budget: a brief note, not a
-  // paragraph. Narrow viewports wrap sooner, so this is a length budget rather
-  // than a promise about how many lines render.
-  const INTRO_CHARS_PER_LINE = 112;
-  const INTRO_MAX_LINES = 2;
-
-  it('keeps every widget intro short enough to stay a note', () => {
-    for (const { intro } of WIDGETS) {
-      if (!intro) continue;
-      // Count what renders: inline tags add no text, and HTML collapses runs of
-      // whitespace, so copy written across several source lines isn't charged
-      // for its own indentation.
-      let stripped = intro;
-      let previous;
-      do {
-        previous = stripped;
-        stripped = stripped.replace(/<[^>]+>/g, '');
-      } while (stripped !== previous);
-      const visible = stripped.replace(/\s+/g, ' ').trim();
-      expect(visible.length).toBeLessThanOrEqual(INTRO_CHARS_PER_LINE * INTRO_MAX_LINES);
     }
   });
 

@@ -45,7 +45,7 @@ export const WIDGETS: Widget[] = [
   {
     id: 'define-logo',
     intro:
-      'Pick a polygon or circle, shape and transform it, then export SVG, PNG, and a favicon set as one ZIP — sizes follow the <a href="https://pypi.org/project/favicons/" target="_blank" rel="noopener noreferrer" class="underline hover:text-clay">favicons</a> package. Inspired by <a href="https://www.powerlanguage.co.uk/" target="_blank" rel="noopener noreferrer" class="underline hover:text-clay">Josh Wardle</a>’s small web toys; still a work in progress.',
+      'An attempt at standardized iconography. Inspired by <a href="https://www.powerlanguage.co.uk/" target="_blank" rel="noopener noreferrer" class="underline hover:text-clay">Josh Wardle</a>’s small, self-contained web toys, this one takes a single disciplined shape — a polygon or a circle — and carries it, through a short pipeline of transformations, all the way to a working mark. Style it, run it through up to five steps, and watch the preview update live. When it looks right, export an SVG, three PNG sizes, and a full <a href="https://developer.mozilla.org/en-US/docs/Glossary/Favicon" target="_blank" rel="noopener noreferrer" class="underline hover:text-clay">favicon</a> set, all in one ZIP, alongside the YAML that defines the mark so it can be reproduced or refined later. Still a work in progress.',
     introLabel: 'What this widget does, and where it came from',
     name: 'Define a Logo',
     summary:
