@@ -70,8 +70,8 @@ const STEP_COUNT = 4;
 const DEFAULT_SIDES = 6;
 
 /**
- * The "same corners" box, addressed by attribute rather than id so it is
- * checked separately. A circle has no corners, so it has nothing to set.
+ * The "same vertices" box, addressed by attribute rather than id so it is
+ * checked separately. A circle has no vertices, so it has nothing to set.
  */
 const VERTEX_SECTION = '[data-logo-vertices]';
 
@@ -292,31 +292,31 @@ export function initDefineLogo(): void {
 
   /**
    * One list for the whole boundary, in the order it is walked: side 0, the
-   * corner it ends at, side 1, and so on round to the corner where the last
+   * vertex it ends at, side 1, and so on round to the vertex where the last
    * side meets the first. Scrolling the list then follows the outline instead
    * of asking the reader to hold "vertex 3" in mind across two tables.
    */
   const renderBoundaryRows = (): void => {
     boundaryRows.replaceChildren();
-    // A circle has no corners, so it has no joins to set.
+    // A circle has no vertices, so it has no joins to set.
     document.querySelector<HTMLElement>(VERTEX_SECTION)!.hidden = vertexJoins.length === 0;
 
     joinControls = [];
     sideControls = sideStyles.map((style, index) => {
       const controls = sideRow(style, index);
       if (vertexJoins.length > 0) {
-        // Side k runs from vertex k to vertex k+1, so the corner that follows
-        // it is k+1 — and the last side's corner is vertex 0, where it closes.
+        // Side k runs from vertex k to vertex k+1, so the vertex that follows
+        // it is k+1 — and the last side's vertex is vertex 0, where it closes.
         // Stored by vertex index, not by row order, so `joinControls` stays
         // aligned with `vertexJoins` despite the rotation.
-        const corner = (index + 1) % vertexJoins.length;
-        joinControls[corner] = vertexRow(corner);
+        const vertex = (index + 1) % vertexJoins.length;
+        joinControls[vertex] = vertexRow(vertex);
       }
       return controls;
     });
   };
 
-  /** The corner counterpart of `showSideStyles`. */
+  /** The vertex counterpart of `showSideStyles`. */
   const showVertexJoins = (): void => {
     joinControls.forEach((select, index) => {
       select.value = vertexJoins[index];
@@ -324,7 +324,7 @@ export function initDefineLogo(): void {
   };
 
   /**
-   * Whether the per-side and per-corner values currently agree.
+   * Whether the per-side and per-vertex values currently agree.
    *
    * Re-checking a "same" box over values that have drifted apart cannot elect
    * one row's value as the winner — there is no principled way to pick which
