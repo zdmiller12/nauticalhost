@@ -5,8 +5,7 @@
  * Rasterisation is **injected**. Turning geometry into PNG bytes needs a real
  * canvas, which neither node nor happy-dom provides, so the browser supplies
  * that one function and the tests supply a fake. Everything else here — the
- * file manifest, the metadata, the ICO, the ZIP — is then fully testable, the
- * same split `resume-pdf.ts` uses for its builder.
+ * file manifest, the metadata, the ICO, the ZIP — is then fully testable.
  */
 
 import { buildIco, buildZip, insertPngText, type PngTextEntry, type ZipEntry } from './binary';

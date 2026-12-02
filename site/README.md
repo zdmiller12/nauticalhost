@@ -136,36 +136,12 @@ consistency between local and cloud builds.
    `tier`/`objects`/`notes` on each, same as step 5 above, then commit and
    push.
 
-## Professional page and résumé PDF
+## Professional page
 
-`/professional` replaced the old `/resume` page and the committed
-`public/resume.pdf`. There is no résumé binary in the repo any more: the page
-reads the `experience` content collection, and the **Export as PDF** button
-builds the document in the visitor's browser with [jsPDF].
-
-[jsPDF]: https://github.com/parallax/jsPDF
-
-Why client-side rather than a checked-in PDF: the page and the PDF are generated
-from one source, so editing a content file updates both at once and they cannot
-disagree. The trade-off is that the PDF's layout lives in code
-(`src/scripts/resume-pdf.ts`) instead of a document editor — the layout is a
-deliberately plain single-column Helvetica résumé at 1pt units: an 18pt name,
-then `Experience`, `Education`, `Certifications`, `Skills`, each a 13pt bold
-heading with a rule under it. Long text is wrapped with `splitTextToSize` and a
-new page starts past `y > 760`, so a résumé that outgrows one page keeps its
-margins. The `Certifications` heading is omitted entirely when there are no
-certification entries, rather than printing an empty section.
-
-Entry shapes are the three arms of `experienceEntrySchema` (a Zod discriminated
-union on `type`) in `src/content/schema.ts`; see
-[USER_GUIDE.md](USER_GUIDE.md#professional-page) for the field lists. `order`
-sorts entries within each section ascending, and is independent per section.
-Dates are stored as full ISO dates but rendered as years only (`2018–present`),
-so a `startDate` only needs to be right to the year it will display.
-
-`src/data/skills.ts` is deliberately a plain module, not a content collection —
-it is a flat list of strings with no per-item metadata to validate, and it is
-consumed by both the page and the PDF. **It still holds placeholder values.**
+`/professional` is a simple pointer to [LinkedIn](https://linkedin.com/in/zdmiller12)
+— the full résumé/experience page and its client-side PDF export were removed
+since a from-scratch rebuild would have ended up duplicating the LinkedIn
+profile. The link comes from `src/data/social-links.ts`.
 
 ## Widgets
 

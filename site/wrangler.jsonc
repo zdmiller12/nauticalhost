@@ -8,5 +8,12 @@
   // output) as a Workers-served static assets bundle.
   "assets": {
     "directory": "./dist"
+  },
+  "observability": {
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true,
+      "persist": true
+    }
   }
 }

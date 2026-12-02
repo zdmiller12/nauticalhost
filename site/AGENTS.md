@@ -35,8 +35,9 @@
   stacks six logo-widget definitions; it has no hand-written path data. Change
   its proportions through `WHEEL`, and let the build fail rather than ship an
   empty nav.
-- **The résumé has no committed PDF.** `/professional` renders the `experience`
-  collection and generates the PDF client-side; edit content files, not a binary.
+- **`/professional` is just a LinkedIn link.** It was a full résumé/experience
+  page before, but that would have ended up duplicating the LinkedIn profile,
+  so it was replaced with a link out, sourced from `src/data/social-links.ts`.
 
 Orientation for the whole site — layout, commands, publishing flows, and the
 current list of known gaps — is in `USER_GUIDE.md`, with longer-form detail in
