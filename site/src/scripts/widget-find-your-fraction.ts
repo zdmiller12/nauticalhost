@@ -1,8 +1,8 @@
 import {
   findFractions,
+  formatAbsoluteError,
   formatErrorPercent,
   formatFractionValue,
-  formatMagnitude,
 } from '../lib/find-fraction';
 import { linkNumericFields } from '../lib/numeric-field';
 
@@ -62,7 +62,7 @@ export function initFindYourFraction(): void {
     rows.forEach((row, i) => {
       const approximation = found[i];
       const { absoluteError, denominator, numerator, relativeError } = approximation;
-      cell(row, '[data-fraction-absolute]').textContent = formatMagnitude(absoluteError);
+      cell(row, '[data-fraction-absolute]').textContent = formatAbsoluteError(absoluteError);
       cell(row, '[data-fraction-denominator]').textContent = String(denominator);
       cell(row, '[data-fraction-numerator]').textContent = String(numerator);
       // A stacked fraction is two numbers either side of a rule, which
@@ -84,7 +84,7 @@ export function initFindYourFraction(): void {
     messageEl.textContent =
       exact === undefined
         ? `Closest is ${closest.numerator}/${closest.denominator}, within ` +
-          `${formatMagnitude(closest.absoluteError)} of ${valueInput.value}.`
+          `${formatAbsoluteError(closest.absoluteError)} of ${valueInput.value}.`
         : `${exact.numerator}/${exact.denominator} is exactly ${valueInput.value}.`;
   };
 

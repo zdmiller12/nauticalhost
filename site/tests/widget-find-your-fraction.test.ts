@@ -95,7 +95,9 @@ describe('initFindYourFraction', () => {
   });
 
   it('shows the absolute and relative error of each fraction', () => {
-    expect(column('[data-fraction-absolute]')).toEqual(['0.0150', '0.000128', '1.41e-7']);
+    // Absolute error is exponential on every row, so the three are read
+    // against each other by exponent alone.
+    expect(column('[data-fraction-absolute]')).toEqual(['1.50e-2', '1.28e-4', '1.41e-7']);
     expect(column('[data-fraction-relative]')).toEqual(['4.72%', '0.0403%', '4.42e-5%']);
   });
 

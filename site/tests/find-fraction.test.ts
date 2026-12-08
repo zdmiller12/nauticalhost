@@ -3,6 +3,7 @@ import {
   BANDS,
   bestFraction,
   findFractions,
+  formatAbsoluteError,
   formatErrorPercent,
   formatFractionValue,
   formatMagnitude,
@@ -171,6 +172,23 @@ describe('formatMagnitude', () => {
   it('renders a tiny magnitude in exponential form', () => {
     expect(formatMagnitude(0.00000014084507)).toBe('1.41e-7');
     expect(formatMagnitude(0.0000083183183)).toBe('8.32e-6');
+  });
+});
+
+describe('formatAbsoluteError', () => {
+  // Always exponential, however large. A column that switched notation part
+  // way down is read as two columns, and the whole point of this one is that
+  // the rows are compared against each other.
+  it('renders every magnitude in exponential form', () => {
+    expect(formatAbsoluteError(1 / 3 - INVERSE_PI)).toBe('1.50e-2');
+    expect(formatAbsoluteError(0.000128181818)).toBe('1.28e-4');
+    expect(formatAbsoluteError(0.00000014084507)).toBe('1.41e-7');
+  });
+
+  // The one exception: an exact hit has no magnitude to state, and 0.00e+0
+  // is noise where a bare zero is unmistakable.
+  it('renders an exact match as a bare zero', () => {
+    expect(formatAbsoluteError(0)).toBe('0');
   });
 });
 

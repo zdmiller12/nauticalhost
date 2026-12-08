@@ -98,7 +98,23 @@ const SIGNIFICANT_DIGITS = 3;
 /** Below this, the decimal form is mostly leading zeros and stops being read. */
 const EXPONENTIAL_BELOW = 1e-4;
 
-/** Render a non-negative error for a table cell: short, and never all zeros. */
+/**
+ * Render an absolute error, always in exponential form.
+ *
+ * These are read down the column rather than one at a time — the point of
+ * three rows is that each is nearer than the last — and a column that
+ * switched notation part way down reads as two columns. Holding one notation
+ * puts the comparison in the exponent, where it can be seen at a glance.
+ *
+ * An exact hit is the one exception: it has no magnitude to state, and
+ * `0.00e+0` is noise where a bare zero is unmistakable.
+ */
+export function formatAbsoluteError(value: number): string {
+  if (value === 0) return '0';
+  return value.toExponential(SIGNIFICANT_DIGITS - 1);
+}
+
+/** Render a non-negative magnitude for a table cell: short, never all zeros. */
 export function formatMagnitude(value: number): string {
   if (value === 0) return '0';
   return value < EXPONENTIAL_BELOW
