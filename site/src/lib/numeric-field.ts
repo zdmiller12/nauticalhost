@@ -16,6 +16,13 @@
  * declaring its own. A range is then stated exactly once, in one element, and
  * the two halves of the control cannot drift apart.
  *
+ * Step is the one threshold the two halves may legitimately disagree on: a
+ * thumb dragged across a few hundred pixels cannot resolve what a typed value
+ * can, so a field whose value is worth six decimal places still wants a slider
+ * that moves in thousandths. A wrapper states that in
+ * `data-numeric-range-step`, which both builders always emit — equal to the
+ * number input's step unless a caller asked for something coarser.
+ *
  * The number input is the accessible control; the slider is `aria-hidden` and
  * out of the tab order, so assistive technology sees one control rather than
  * two of the same thing. Arrow keys step the number input, so nothing is lost.
@@ -25,6 +32,8 @@ export interface NumericFieldSpec {
   label: string;
   max: number;
   min: number;
+  /** How coarsely the slider moves. Defaults to `step`. */
+  rangeStep?: number;
   step: number;
   value: number;
 }
@@ -48,7 +57,7 @@ export function linkNumericField(wrapper: Element): void {
 
   range.max = input.max;
   range.min = input.min;
-  range.step = input.step;
+  range.step = wrapper.getAttribute('data-numeric-range-step') ?? input.step;
   range.value = input.value;
 
   const high = wrapper.querySelector('[data-numeric-high]');
@@ -79,6 +88,7 @@ export function createNumericField(spec: NumericFieldSpec): NumericField {
   const element = document.createElement('div');
   element.className = 'grid gap-1 text-sm';
   element.dataset.numeric = '';
+  element.dataset.numericRangeStep = String(spec.rangeStep ?? spec.step);
 
   const head = document.createElement('div');
   head.className = 'flex items-baseline justify-between gap-3';
