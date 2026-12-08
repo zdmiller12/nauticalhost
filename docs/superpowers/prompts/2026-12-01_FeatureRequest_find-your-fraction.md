@@ -14,7 +14,7 @@ slider + numeric input between 0 and 1 (exclusive)
 
 1. denominator between 1 - 10
 2. denominator between 11 - 100
-3. denominator between 101 - 999
+3. denominator between 101 - 1000
 
 Each fraction should be on it's own row and each accompanied with columns denoting their absolute and relative error, where
 

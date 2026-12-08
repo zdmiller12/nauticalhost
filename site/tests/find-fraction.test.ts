@@ -47,7 +47,7 @@ describe('BANDS', () => {
     expect(BANDS).toEqual([
       { max: 10, min: 1 },
       { max: 100, min: 11 },
-      { max: 999, min: 101 },
+      { max: 1000, min: 101 },
     ]);
   });
 });
@@ -67,7 +67,7 @@ describe('bestFraction', () => {
     });
   });
 
-  it('finds the closest denominator between 101 and 999', () => {
+  it('finds the closest denominator between 101 and 1000', () => {
     expect(bestFraction(INVERSE_PI, BANDS[2])).toMatchObject({
       denominator: 355,
       numerator: 113,

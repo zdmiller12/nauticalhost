@@ -29,15 +29,14 @@ export interface Approximation {
 }
 
 /**
- * One band per order of magnitude, each picking up where the last left off.
- * The top of a band is the round number rather than the digit count, so 10
- * answers for the first band and 100 for the second; the third stops at 999,
- * which is the largest denominator this widget searches.
+ * One band per order of magnitude, each topping out at the round number and
+ * picking up where the last left off. 1000 is the largest denominator this
+ * widget searches.
  */
 export const BANDS: Band[] = [
   { max: 10, min: 1 },
   { max: 100, min: 11 },
-  { max: 999, min: 101 },
+  { max: 1000, min: 101 },
 ];
 
 /*
