@@ -910,9 +910,10 @@ const logoExamples = SAMPLE_LOGOS.map((sample) => {
           <p>Each row answers with a fraction <em>n</em>/<em>d</em> as close to the value as a denominator in that row’s range allows, and reports the miss two ways.</p>
           <ul class="mt-3 space-y-2 text-sm text-ink-muted">
             <li><span class="text-ink">Absolute</span> — how far the fraction sits from the value, in the same units as the value itself.</li>
-            <li><span class="text-ink">Relative</span> — that same distance as a share of the value, which is what says whether the miss is large <em>for a number this size</em>.</li>
+            <li><span class="text-ink">Relative</span> — that same distance as a ratio to the value, which is what says whether the miss is large <em>for a number this size</em>.</li>
           </ul>
           <p class="mt-3 text-sm text-ink-muted">A miss of 0.001 is slight against 0.9 and glaring against 0.002. Only the relative error can tell the two apart.</p>
+          <p class="mt-3 text-sm text-ink-muted">Both are given in scientific notation, on every row, so the columns can be read down as well as across — the exponent alone shows how much each row gains on the one above it.</p>
         </HelpTip>
       </NumericField>
       <p class="mt-2 text-sm text-ink-muted">

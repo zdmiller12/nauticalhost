@@ -3,10 +3,8 @@ import {
   BANDS,
   bestFraction,
   findFractions,
-  formatAbsoluteError,
-  formatErrorPercent,
   formatFractionValue,
-  formatMagnitude,
+  formatScientific,
   isProperValue,
 } from '../src/lib/find-fraction';
 
@@ -131,7 +129,7 @@ describe('bestFraction', () => {
   });
 
   // A denominator of 1 admits no proper numerator, so the first band really
-  // searches 2-9. A band that is nothing but 1 therefore has no answer.
+  // searches 2-10. A band that is nothing but 1 therefore has no answer.
   it('returns nothing for a band that admits no proper fraction', () => {
     expect(bestFraction(0.5, { max: 1, min: 1 })).toBeNull();
   });
@@ -157,38 +155,25 @@ describe('findFractions', () => {
   });
 });
 
-describe('formatMagnitude', () => {
-  it('renders an exact match as a bare zero', () => {
-    expect(formatMagnitude(0)).toBe('0');
-  });
-
-  it('renders three significant digits for a readable magnitude', () => {
-    expect(formatMagnitude(1 / 3 - INVERSE_PI)).toBe('0.0150');
-    expect(formatMagnitude(0.000128181818)).toBe('0.000128');
-  });
-
-  // Past three leading zeros the decimal form is unreadable in a table cell,
-  // so it switches to exponential rather than growing a column of zeros.
-  it('renders a tiny magnitude in exponential form', () => {
-    expect(formatMagnitude(0.00000014084507)).toBe('1.41e-7');
-    expect(formatMagnitude(0.0000083183183)).toBe('8.32e-6');
-  });
-});
-
-describe('formatAbsoluteError', () => {
+describe('formatScientific', () => {
   // Always exponential, however large. A column that switched notation part
-  // way down is read as two columns, and the whole point of this one is that
+  // way down is read as two columns, and the whole point of these two is that
   // the rows are compared against each other.
   it('renders every magnitude in exponential form', () => {
-    expect(formatAbsoluteError(1 / 3 - INVERSE_PI)).toBe('1.50e-2');
-    expect(formatAbsoluteError(0.000128181818)).toBe('1.28e-4');
-    expect(formatAbsoluteError(0.00000014084507)).toBe('1.41e-7');
+    expect(formatScientific(1 / 3 - INVERSE_PI)).toBe('1.50e-2');
+    expect(formatScientific(0.000128181818)).toBe('1.28e-4');
+    expect(formatScientific(0.00000014084507)).toBe('1.41e-7');
+  });
+
+  it('renders a relative error on the same scale as an absolute one', () => {
+    expect(formatScientific(0.0471975)).toBe('4.72e-2');
+    expect(formatScientific(0.00000044246)).toBe('4.42e-7');
   });
 
   // The one exception: an exact hit has no magnitude to state, and 0.00e+0
   // is noise where a bare zero is unmistakable.
   it('renders an exact match as a bare zero', () => {
-    expect(formatAbsoluteError(0)).toBe('0');
+    expect(formatScientific(0)).toBe('0');
   });
 });
 
@@ -205,18 +190,3 @@ describe('formatFractionValue', () => {
   });
 });
 
-describe('formatErrorPercent', () => {
-  it('scales a ratio to a percentage', () => {
-    expect(formatErrorPercent(1.22222)).toBe('122%');
-    expect(formatErrorPercent(0.0471975)).toBe('4.72%');
-  });
-
-  it('renders an exact match as zero percent', () => {
-    expect(formatErrorPercent(0)).toBe('0%');
-  });
-
-  it('keeps a tiny ratio legible as a percentage', () => {
-    expect(formatErrorPercent(0.000402694)).toBe('0.0403%');
-    expect(formatErrorPercent(0.00000044246)).toBe('4.42e-5%');
-  });
-});

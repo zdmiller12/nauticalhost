@@ -95,31 +95,28 @@ export function findFractions(value: number): Approximation[] | null {
 }
 
 const SIGNIFICANT_DIGITS = 3;
-/** Below this, the decimal form is mostly leading zeros and stops being read. */
-const EXPONENTIAL_BELOW = 1e-4;
 
 /**
- * Render an absolute error, always in exponential form.
+ * Render an error, always in exponential form.
  *
- * These are read down the column rather than one at a time — the point of
- * three rows is that each is nearer than the last — and a column that
- * switched notation part way down reads as two columns. Holding one notation
- * puts the comparison in the exponent, where it can be seen at a glance.
+ * Both error columns use this. They are read down the column rather than one
+ * at a time — the point of three rows is that each is nearer than the last —
+ * and a column that switched notation part way down reads as two columns.
+ * Holding one notation puts the comparison in the exponent, where it can be
+ * seen at a glance.
+ *
+ * It also puts the two columns on one scale. Relative error is reported as
+ * the ratio the spec asks for rather than as a percentage: scaling by 100
+ * would push these into positive exponents (`4.72e+0%` for a 4.72% miss),
+ * which is a worse read than the plain ratio beside the absolute error it is
+ * derived from.
  *
  * An exact hit is the one exception: it has no magnitude to state, and
  * `0.00e+0` is noise where a bare zero is unmistakable.
  */
-export function formatAbsoluteError(value: number): string {
+export function formatScientific(value: number): string {
   if (value === 0) return '0';
   return value.toExponential(SIGNIFICANT_DIGITS - 1);
-}
-
-/** Render a non-negative magnitude for a table cell: short, never all zeros. */
-export function formatMagnitude(value: number): string {
-  if (value === 0) return '0';
-  return value < EXPONENTIAL_BELOW
-    ? value.toExponential(SIGNIFICANT_DIGITS - 1)
-    : value.toPrecision(SIGNIFICANT_DIGITS);
 }
 
 /** Two places beyond the six an input can carry, so a near miss still shows. */
@@ -130,9 +127,4 @@ export function formatFractionValue(
   fraction: Pick<Approximation, 'denominator' | 'numerator'>,
 ): string {
   return (fraction.numerator / fraction.denominator).toFixed(VALUE_DECIMALS);
-}
-
-/** Render a ratio as a percentage, to the same precision. */
-export function formatErrorPercent(ratio: number): string {
-  return `${formatMagnitude(ratio * 100)}%`;
 }

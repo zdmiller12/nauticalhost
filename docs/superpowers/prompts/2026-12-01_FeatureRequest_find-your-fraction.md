@@ -24,4 +24,4 @@ Each fraction should be on it's own row and each accompanied with columns denoti
 ## Notes
 
 - the fractions (the 3 answers) should be well-formatted, better than just text
-- the absolute error column should always be shown in scientific notation
+- both error columns should always be shown in scientific notation

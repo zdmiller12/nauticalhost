@@ -95,10 +95,11 @@ describe('initFindYourFraction', () => {
   });
 
   it('shows the absolute and relative error of each fraction', () => {
-    // Absolute error is exponential on every row, so the three are read
-    // against each other by exponent alone.
+    // Both error columns are exponential on every row, so each is read
+    // against the rows above it by exponent alone — and the two columns are
+    // on one scale, rather than one in decimals and one in percent.
     expect(column('[data-fraction-absolute]')).toEqual(['1.50e-2', '1.28e-4', '1.41e-7']);
-    expect(column('[data-fraction-relative]')).toEqual(['4.72%', '0.0403%', '4.42e-5%']);
+    expect(column('[data-fraction-relative]')).toEqual(['4.72e-2', '4.03e-4', '4.42e-7']);
   });
 
   // 3/4 is exact, so the wider bands answer with the smallest multiple of 4
