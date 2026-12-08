@@ -20,8 +20,11 @@ function renderMarkup(): void {
         <th scope="row">${band.min}&ndash;${band.max}</th>
         <td>
           <span data-fraction-reading class="sr-only"></span>
-          <span data-fraction-numerator aria-hidden="true">${EM_DASH}</span>
-          <span data-fraction-denominator aria-hidden="true">${EM_DASH}</span>
+          <span aria-hidden="true">
+            <span data-fraction-numerator>${EM_DASH}</span>
+            <span>/</span>
+            <span data-fraction-denominator>${EM_DASH}</span>
+          </span>
         </td>
         <td data-fraction-value>${EM_DASH}</td>
         <td data-fraction-absolute>${EM_DASH}</td>

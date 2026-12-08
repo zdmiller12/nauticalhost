@@ -944,23 +944,28 @@ const logoExamples = SAMPLE_LOGOS.map((sample) => {
               {band.min}–{band.max}
             </th>
             {/*
-              A stacked fraction: the numerator, then the denominator wearing
-              the rule as its top border. The denominator can never have fewer
-              digits than the numerator — it is the larger number — so the rule
-              always spans the wider of the two and needs no width of its own.
+              Three grid columns rather than one run of text: the two `1fr`
+              tracks are equal, so the slash is pinned to the centre of the
+              column and does not shift as the numbers change width. The
+              numerator is right-aligned into its track and the denominator
+              left-aligned into its own, so a digit always sits flush against
+              the gap on each side of the slash — 7 / 22 and 113 / 355 line up
+              on the slash instead of drifting apart.
 
-              The two numbers are hidden from assistive tech and read out of
-              the sr-only span instead, since "113" above "355" is announced as
-              "113 355" and the rule is announced as nothing at all.
+              The numbers are hidden from assistive tech and read out of the
+              sr-only span instead, since the slash is announced as "slash" or
+              as nothing at all depending on the reader, and neither is how a
+              fraction is spoken.
             */}
             <td class="py-3">
               <span data-fraction-reading class="sr-only"></span>
               <span
                 aria-hidden="true"
-                class="mx-auto flex w-fit flex-col items-center text-base leading-tight tabular-nums"
+                class="grid grid-cols-[1fr_auto_1fr] items-baseline gap-x-1.5 text-base tabular-nums"
               >
-                <span data-fraction-numerator class="px-1.5">—</span>
-                <span data-fraction-denominator class="border-t border-ink px-1.5">—</span>
+                <span data-fraction-numerator class="text-right">—</span>
+                <span class="text-ink-muted">/</span>
+                <span data-fraction-denominator class="text-left">—</span>
               </span>
             </td>
             <td data-fraction-value class="py-3 text-right tabular-nums">—</td>
