@@ -135,6 +135,27 @@ describe('linkNumericField', () => {
     expect(host.querySelector<HTMLInputElement>('[data-numeric-input]')!.value).toBe('8');
   });
 
+  // One field can be reached by more than one sweep: a widget wiring its own
+  // panel, and another widget's page-wide pass finding the same wrapper. The
+  // second must not double the handlers on it.
+  it('wires a pair only once, however many sweeps reach it', () => {
+    const host = wrapper(`${NUMBER}${RANGE}`);
+    linkNumericField(host);
+    linkNumericField(host);
+
+    const input = host.querySelector<HTMLInputElement>('[data-numeric-input]')!;
+    const range = host.querySelector<HTMLInputElement>('[data-numeric-range]')!;
+    let changes = 0;
+    input.addEventListener('change', () => {
+      changes += 1;
+    });
+
+    range.value = '8';
+    range.dispatchEvent(new Event('input'));
+
+    expect(changes).toBe(1);
+  });
+
   it('leaves a wrapper with no number input alone', () => {
     const host = wrapper(RANGE);
     expect(() => linkNumericField(host)).not.toThrow();

@@ -46,14 +46,27 @@ export interface NumericField {
 
 const INPUT_CLASS = 'w-24 rounded border border-line bg-paper px-2 py-1 text-ink';
 const LIMIT_CLASS = 'shrink-0 text-xs tabular-nums text-ink-muted';
+/** Marks a wrapper whose two halves are already paired up. */
+const WIRED = 'data-numeric-wired';
 
-/** Pair up the slider and the number input inside one `[data-numeric]` wrapper. */
+/**
+ * Pair up the slider and the number input inside one `[data-numeric]` wrapper.
+ *
+ * Safe to call on the same wrapper repeatedly, which is what lets each widget
+ * wire its own panel without having to know whether some other widget's
+ * page-wide sweep got there first. Wiring a field twice would otherwise double
+ * every handler on it, and a slider handler that is not a pure render would
+ * then fire twice per drag.
+ */
 export function linkNumericField(wrapper: Element): void {
   const input = wrapper.querySelector<HTMLInputElement>('[data-numeric-input]');
   const range = wrapper.querySelector<HTMLInputElement>('[data-numeric-range]');
   // A wrapper missing either half is markup that is not a numeric field, and
-  // is left alone rather than half-wired.
+  // is left alone rather than half-wired. Checked before the mark, so markup
+  // completed later can still be wired.
   if (input === null || range === null) return;
+  if (wrapper.hasAttribute(WIRED)) return;
+  wrapper.setAttribute(WIRED, '');
 
   range.max = input.max;
   range.min = input.min;
