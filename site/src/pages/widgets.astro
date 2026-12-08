@@ -4,6 +4,14 @@ import HelpTip from '../components/HelpTip.astro';
 import NumericField from '../components/NumericField.astro';
 import WidgetPanel from '../components/WidgetPanel.astro';
 import { DEFAULT_CURRENCY, currencyOptions } from '../lib/balance-accounts';
+import {
+  BANDS,
+  VALUE_DEFAULT,
+  VALUE_MAX,
+  VALUE_MIN,
+  VALUE_SLIDER_STEP,
+  VALUE_STEP,
+} from '../lib/find-fraction';
 import { CATALOG, type TransformSpec } from '../lib/logo/catalog';
 import {
   DEFAULT_CANVAS_SIZE,
@@ -885,6 +893,84 @@ const logoExamples = SAMPLE_LOGOS.map((sample) => {
 
       <p id="logo-message" class="mt-4 text-sm text-ink-muted" role="status"></p>
     </div>
+  </WidgetPanel>
+
+  <WidgetPanel widgetId="find-your-fraction" hidden>
+    <div class="mt-4 max-w-md">
+      <NumericField
+        id="fraction-value"
+        label="Value"
+        max={VALUE_MAX}
+        min={VALUE_MIN}
+        rangeStep={VALUE_SLIDER_STEP}
+        step={VALUE_STEP}
+        value={VALUE_DEFAULT}
+      >
+        <HelpTip label="What the two errors mean">
+          <p>Each row answers with a fraction <em>n</em>/<em>d</em> as close to the value as a denominator in that row’s range allows, and reports the miss two ways.</p>
+          <ul class="mt-3 space-y-2 text-sm text-ink-muted">
+            <li><span class="text-ink">Absolute</span> — how far the fraction sits from the value, in the same units as the value itself.</li>
+            <li><span class="text-ink">Relative</span> — that same distance as a share of the value, which is what says whether the miss is large <em>for a number this size</em>.</li>
+          </ul>
+          <p class="mt-3 text-sm text-ink-muted">A miss of 0.001 is slight against 0.9 and glaring against 0.002. Only the relative error can tell the two apart.</p>
+        </HelpTip>
+      </NumericField>
+      <p class="mt-2 text-sm text-ink-muted">
+        Anything between 0 and 1, neither included. Type up to six decimal
+        places; the slider moves in thousandths.
+      </p>
+    </div>
+
+    {/*
+      One row per band, generated from BANDS — which is also the order the
+      client script fills them in, so a row needs no identifier beyond its
+      position.
+    */}
+    <table class="mt-6 w-full text-sm">
+      <thead class="text-left text-ink-muted">
+        <tr>
+          <th scope="col" class="py-2 font-normal">Denominator</th>
+          <th scope="col" class="py-2 text-center font-normal">Fraction</th>
+          <th scope="col" class="py-2 text-right font-normal">Value</th>
+          <th scope="col" class="py-2 text-right font-normal">Absolute error</th>
+          <th scope="col" class="py-2 text-right font-normal">Relative error</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-line border-y border-line">
+        {BANDS.map((band) => (
+          <tr data-fraction-row>
+            <th scope="row" class="py-3 text-left font-normal tabular-nums text-ink-muted">
+              {band.min}–{band.max}
+            </th>
+            {/*
+              A stacked fraction: the numerator, then the denominator wearing
+              the rule as its top border. The denominator can never have fewer
+              digits than the numerator — it is the larger number — so the rule
+              always spans the wider of the two and needs no width of its own.
+
+              The two numbers are hidden from assistive tech and read out of
+              the sr-only span instead, since "113" above "355" is announced as
+              "113 355" and the rule is announced as nothing at all.
+            */}
+            <td class="py-3">
+              <span data-fraction-reading class="sr-only"></span>
+              <span
+                aria-hidden="true"
+                class="mx-auto flex w-fit flex-col items-center text-base leading-tight tabular-nums"
+              >
+                <span data-fraction-numerator class="px-1.5">—</span>
+                <span data-fraction-denominator class="border-t border-ink px-1.5">—</span>
+              </span>
+            </td>
+            <td data-fraction-value class="py-3 text-right tabular-nums">—</td>
+            <td data-fraction-absolute class="py-3 text-right tabular-nums text-ink-muted">—</td>
+            <td data-fraction-relative class="py-3 text-right tabular-nums text-ink-muted">—</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+
+    <p id="fraction-message" class="mt-4 text-sm text-ink-muted" role="status"></p>
   </WidgetPanel>
     </div>
   </div>
