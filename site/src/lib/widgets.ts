@@ -36,7 +36,7 @@ export const WIDGETS: Widget[] = [
   {
     id: 'balance-accounts',
     intro:
-      'Inspired by the financial strategy in <a href="https://www.hachettebookgroup.com/titles/sam-deep/yes-you-can/9780201479652/?lens=basic-books" target="_blank" rel="noopener noreferrer" class="underline hover:text-clay">Yes, You Can!</a> by Sam Deep and Lyle Sussman.',
+      'Inspired by the financial strategy in <a href="https://www.hachettebookgroup.com/titles/sam-deep/yes-you-can/9780201479652/?lens=basic-books" target="_blank" rel="noopener noreferrer" class="underline hover:text-clay">Yes, You Can!</a> by Sam Deep and Lyle Sussman. <br> Distribute a sum across several accounts so their totals end up equal — or as close to equal as the money allows.',
     introLabel: 'What this widget is based on',
     name: 'Balance Accounts',
     summary:
