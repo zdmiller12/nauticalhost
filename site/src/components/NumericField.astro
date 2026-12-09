@@ -33,12 +33,18 @@ interface Props {
   label: string;
   max: number;
   min: number;
+  /**
+   * How coarsely the slider moves, where that differs from `step`: a thumb a
+   * few hundred pixels wide cannot resolve what a typed value can. Defaults to
+   * `step`, which is what every field with a draggable precision wants.
+   */
+  rangeStep?: number;
   step: number;
   value: number;
   [attribute: string]: unknown;
 }
 
-const { id, inline = false, label, max, min, step, value, ...rest } = Astro.props;
+const { id, inline = false, label, max, min, rangeStep, step, value, ...rest } = Astro.props;
 
 const wrapper = inline
   ? 'grid grid-cols-[4rem_5rem_minmax(0,1fr)] items-center gap-3 text-sm'
@@ -46,7 +52,7 @@ const wrapper = inline
 const track = inline ? 'flex items-center gap-2' : 'col-span-2 flex items-center gap-2';
 const limit = 'shrink-0 text-xs tabular-nums text-ink-muted';
 ---
-<div class={wrapper} data-numeric>
+<div class={wrapper} data-numeric data-numeric-range-step={rangeStep ?? step}>
   <span>{label}<slot /></span>
   <input
     id={id}
