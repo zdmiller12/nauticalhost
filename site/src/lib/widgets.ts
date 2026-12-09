@@ -36,7 +36,7 @@ export const WIDGETS: Widget[] = [
   {
     id: 'balance-accounts',
     intro:
-      'Inspired by the financial strategy in <a href="https://www.hachettebookgroup.com/titles/sam-deep/yes-you-can/9780201479652/?lens=basic-books" target="_blank" rel="noopener noreferrer" class="underline hover:text-clay">Yes, You Can!</a> by Sam Deep and Lyle Sussman.',
+      'Inspired by the financial strategy in <a href="https://www.hachettebookgroup.com/titles/sam-deep/yes-you-can/9780201479652/?lens=basic-books" target="_blank" rel="noopener noreferrer" class="underline hover:text-clay">Yes, You Can!</a> by Sam Deep and Lyle Sussman. <br><br> Distribute a sum across several accounts so their totals end up equal — or as close to equal as the money allows.',
     introLabel: 'What this widget is based on',
     name: 'Balance Accounts',
     summary:
@@ -50,5 +50,14 @@ export const WIDGETS: Widget[] = [
     name: 'Definicon',
     summary:
       'Build a mark from a polygon or circle, transform it, and download SVG, PNG, and a full favicon set as one ZIP.',
+  },
+  {
+    id: 'find-your-fraction',
+    intro:
+      '<p>Every value between 0 and 1 is hemmed in by fractions. Name one and this finds the closest fraction at each size of denominator — through 10, then through 100, then through 1000 — with how far off each one lands. <br><br> The answers are the value’s <a href="https://en.wikipedia.org/wiki/Continued_fraction#Best_rational_approximations" target="_blank" rel="noopener noreferrer" class="underline hover:text-clay">best rational approximations</a>, which is why the value it opens on answers 113/355. Turn that one over and you have 355/113 — <a href="https://en.wikipedia.org/wiki/Mil%C3%BC" target="_blank" rel="noopener noreferrer" class="underline hover:text-clay">Milü</a>, the approximation of π that Zu Chongzhi arrived at in the fifth century and that nothing simpler improves on.</p>',
+    introLabel: 'What this widget does',
+    name: 'Find Your Fraction',
+    summary:
+      'Find the closest fraction to any value between 0 and 1 — one answer per size of denominator, with its error.',
   },
 ];

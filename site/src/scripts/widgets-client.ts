@@ -1,6 +1,7 @@
 import { initHelpTips } from '../lib/help-tip';
 import { initBalanceAccounts } from './widget-balance-accounts';
 import { initDefinicon } from './widget-definicon';
+import { initFindYourFraction } from './widget-find-your-fraction';
 
 /**
  * Entry point for the Widgets space: panel switching, then one init call per
@@ -59,3 +60,4 @@ if (sidebar) {
 initHelpTips(document);
 initBalanceAccounts();
 initDefinicon();
+initFindYourFraction();

@@ -2,8 +2,12 @@ import { describe, it, expect } from 'vitest';
 import { WIDGETS } from '../src/lib/widgets';
 
 describe('WIDGETS', () => {
-  it('registers both widgets in display order', () => {
-    expect(WIDGETS.map((w) => w.id)).toEqual(['balance-accounts', 'definicon']);
+  it('registers every widget in display order', () => {
+    expect(WIDGETS.map((w) => w.id)).toEqual([
+      'balance-accounts',
+      'definicon',
+      'find-your-fraction',
+    ]);
   });
 
   it('gives every widget a name and a summary for its catalog card', () => {
@@ -30,6 +34,12 @@ describe('WIDGETS', () => {
     const intro = WIDGETS.find((w) => w.id === 'definicon')?.intro ?? '';
     expect(intro).toContain('Josh Wardle');
     expect(intro).toContain('https://www.powerlanguage.co.uk/');
+  });
+
+  it('names Milü in the find-your-fraction intro', () => {
+    const intro = WIDGETS.find((w) => w.id === 'find-your-fraction')?.intro ?? '';
+    expect(intro).toContain('Milü');
+    expect(intro).toContain('355/113');
   });
 
   // WidgetPanel renders the intro as an <aside>, which assistive tech exposes

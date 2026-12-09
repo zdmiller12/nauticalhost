@@ -40,6 +40,15 @@ describe('createNumericField', () => {
     expect(element.querySelector('[data-numeric-high]')!.textContent).toBe('256');
   });
 
+  it('gives the slider a coarser step of its own when the spec asks for one', () => {
+    const { element, input } = createNumericField({ ...spec, rangeStep: 8 });
+    const range = element.querySelector<HTMLInputElement>('[data-numeric-range]')!;
+
+    // The typed value keeps its fine step; only the thumb is coarsened.
+    expect(input.step).toBe('1');
+    expect(range.step).toBe('8');
+  });
+
   it('keeps the slider out of the accessibility tree and the tab order', () => {
     const { element } = createNumericField(spec);
     const range = element.querySelector<HTMLInputElement>('[data-numeric-range]')!;
@@ -98,6 +107,24 @@ describe('linkNumericField', () => {
     expect(host.querySelector('[data-numeric-high]')!.textContent).toBe('10');
   });
 
+  // A slider is dragged with a thumb a few hundred pixels wide, so it cannot
+  // usefully resolve the step a typed value can. Where the two differ, the
+  // wrapper says so and the number input stays authoritative.
+  it('prefers the slider step the wrapper declares over the number input', () => {
+    const host = wrapper(
+      `${NUMBER}<span data-numeric-low></span>${RANGE}<span data-numeric-high></span>`,
+    );
+    host.dataset.numericRangeStep = '0.5';
+
+    linkNumericField(host);
+    const range = host.querySelector<HTMLInputElement>('[data-numeric-range]')!;
+
+    expect(range.step).toBe('0.5');
+    expect(host.querySelector<HTMLInputElement>('[data-numeric-input]')!.step).toBe('2');
+    // Everything else still comes from the number input.
+    expect([range.min, range.max, range.value]).toEqual(['0', '10', '4']);
+  });
+
   it('wires a pair that carries no end labels', () => {
     const host = wrapper(`${NUMBER}${RANGE}`);
     linkNumericField(host);
@@ -106,6 +133,27 @@ describe('linkNumericField', () => {
     range.value = '8';
     range.dispatchEvent(new Event('input'));
     expect(host.querySelector<HTMLInputElement>('[data-numeric-input]')!.value).toBe('8');
+  });
+
+  // One field can be reached by more than one sweep: a widget wiring its own
+  // panel, and another widget's page-wide pass finding the same wrapper. The
+  // second must not double the handlers on it.
+  it('wires a pair only once, however many sweeps reach it', () => {
+    const host = wrapper(`${NUMBER}${RANGE}`);
+    linkNumericField(host);
+    linkNumericField(host);
+
+    const input = host.querySelector<HTMLInputElement>('[data-numeric-input]')!;
+    const range = host.querySelector<HTMLInputElement>('[data-numeric-range]')!;
+    let changes = 0;
+    input.addEventListener('change', () => {
+      changes += 1;
+    });
+
+    range.value = '8';
+    range.dispatchEvent(new Event('input'));
+
+    expect(changes).toBe(1);
   });
 
   it('leaves a wrapper with no number input alone', () => {
