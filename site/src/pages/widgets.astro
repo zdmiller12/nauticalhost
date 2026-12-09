@@ -431,23 +431,25 @@ const logoExamples = SAMPLE_LOGOS.map((sample) => {
       here is hand-drawn or hand-typed.
     */}
     <div class="mt-4 border-b border-line pb-5">
-      <h3 class="font-medium">Examples</h3>
-      <ul class="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3">
-        {logoExamples.map((example) => (
-          <li class="rounded border border-line p-3">
-            <div
-              class="flex items-center justify-center rounded bg-paper [&_svg]:h-24 [&_svg]:w-24"
-              set:html={example.svg}
-            />
-            <p class="mt-2 text-sm font-medium">{example.slug}</p>
-            <p class="mt-1 text-xs text-ink-muted">{example.description}</p>
-            <details class="mt-2 text-xs">
-              <summary class="cursor-pointer text-ink-muted hover:text-clay">YAML</summary>
-              <pre class="mt-1 overflow-x-auto rounded bg-line/25 p-2"><code>{example.yaml}</code></pre>
-            </details>
-          </li>
-        ))}
-      </ul>
+      <details>
+        <summary class="cursor-pointer font-medium">Examples</summary>
+        <ul class="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3">
+          {logoExamples.map((example) => (
+            <li class="rounded border border-line p-3">
+              <div
+                class="flex items-center justify-center rounded bg-paper [&_svg]:h-24 [&_svg]:w-24"
+                set:html={example.svg}
+              />
+              <p class="mt-2 text-sm font-medium">{example.slug}</p>
+              <p class="mt-1 text-xs text-ink-muted">{example.description}</p>
+              <details class="mt-2 text-xs">
+                <summary class="cursor-pointer text-ink-muted hover:text-clay">YAML</summary>
+                <pre class="mt-1 overflow-x-auto rounded bg-line/25 p-2"><code>{example.yaml}</code></pre>
+              </details>
+            </li>
+          ))}
+        </ul>
+      </details>
     </div>
 
     {/*
