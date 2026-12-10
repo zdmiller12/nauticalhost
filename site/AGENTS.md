@@ -35,6 +35,11 @@
   stacks six logo-widget definitions; it has no hand-written path data. Change
   its proportions through `WHEEL`, and let the build fail rather than ship an
   empty nav.
+- **`src/data/social-links.ts` is the only social list.** The footer renders it
+  as text, `/personal` renders it as brand-colored pills, `/professional` picks
+  LinkedIn out of it. A link's `brandColor` goes through an inline `style`, not
+  a `bg-[...]` class — Tailwind only emits utilities it sees as literal strings,
+  so an interpolated class renders no background at all.
 - **`/professional` is just a LinkedIn link.** It was a full résumé/experience
   page before, but that would have ended up duplicating the LinkedIn profile,
   so it was replaced with a link out, sourced from `src/data/social-links.ts`.
