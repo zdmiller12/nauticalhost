@@ -4,6 +4,7 @@ import {
   bestFraction,
   findFractions,
   formatFractionValue,
+  formatPercent,
   formatScientific,
   isProperValue,
 } from '../src/lib/find-fraction';
@@ -165,15 +166,24 @@ describe('formatScientific', () => {
     expect(formatScientific(0.00000014084507)).toBe('1.41e-7');
   });
 
-  it('renders a relative error on the same scale as an absolute one', () => {
-    expect(formatScientific(0.0471975)).toBe('4.72e-2');
-    expect(formatScientific(0.00000044246)).toBe('4.42e-7');
-  });
-
   // The one exception: an exact hit has no magnitude to state, and 0.00e+0
   // is noise where a bare zero is unmistakable.
   it('renders an exact match as a bare zero', () => {
     expect(formatScientific(0)).toBe('0');
+  });
+});
+
+describe('formatPercent', () => {
+  it('scales the ratio by 100 and appends a percent sign', () => {
+    expect(formatPercent(0.0471975)).toBe('4.72%');
+    expect(formatPercent(0.0004026949143344698)).toBe('0.0403%');
+    expect(formatPercent(0.00000044246)).toBe('0.0000442%');
+  });
+
+  // Mirrors formatScientific's exact-match case: a bare zero rather than a
+  // noisy 0.00%.
+  it('renders an exact match as a bare zero', () => {
+    expect(formatPercent(0)).toBe('0%');
   });
 });
 

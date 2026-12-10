@@ -1,6 +1,7 @@
 import {
   findFractions,
   formatFractionValue,
+  formatPercent,
   formatScientific,
 } from '../lib/find-fraction';
 import { linkNumericFields } from '../lib/numeric-field';
@@ -67,7 +68,7 @@ export function initFindYourFraction(): void {
       // A stacked fraction is two numbers either side of a rule, which
       // assistive tech would read as "7 22" without this.
       cell(row, '[data-fraction-reading]').textContent = `${numerator} over ${denominator}`;
-      cell(row, '[data-fraction-relative]').textContent = formatScientific(relativeError);
+      cell(row, '[data-fraction-relative]').textContent = formatPercent(relativeError);
       cell(row, '[data-fraction-value]').textContent = formatFractionValue(approximation);
     });
 

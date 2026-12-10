@@ -1,6 +1,6 @@
 # `site/` — User One-Pager
 
-Astro 7 + Tailwind 4 static site. Four spaces: Home, the photo "Compendium", Professional (a link to LinkedIn), and Widgets (small browser-side tools). Deployed to Cloudflare Workers (static assets). All commands below run from `site/`.
+Astro 7 + Tailwind 4 static site. Five spaces: Home, the photo "Compendium", Personal (where to find Zack elsewhere online), Professional (a link to LinkedIn), and Widgets (small browser-side tools). Deployed to Cloudflare Workers (static assets). All commands below run from `site/`.
 
 ## Setup
 
@@ -23,12 +23,30 @@ Astro 7 + Tailwind 4 static site. Four spaces: Home, the photo "Compendium", Pro
 
 ## Layout
 
-- `src/pages/` — `index`, `compendium` (+ per-photo routes), `professional`, `widgets`
+- `src/pages/` — `index`, `compendium` (+ per-photo routes), `personal`, `professional`, `widgets`
 - `src/content/photos/*.yaml` — content; schemas in `src/content/schema.ts`, collections wired in `src/content.config.ts`
 - `src/data/` — hand-edited data that isn't a content collection (`social-links.ts`)
 - `src/components/`, `src/layouts/`, `src/lib/`, `src/scripts/` (client JS), `src/styles/`
 - `scripts/` — CLI tools (`publish-photo`, `publish-photo-csv`, `sync-inaturalist`); `tests/` — Vitest
 - `public/` — static files.
+
+## Personal page
+
+`/personal` holds an **Online Presence** section: the same `src/data/social-links.ts`
+list the footer renders as plain text, shown here as brand-colored pill buttons
+with each destination's own mark (the pattern the compendium's iNaturalist
+button uses).
+
+- Adding a link = one `socialLinks` entry; the footer and the pills both follow,
+  and `tests/social-links.test.ts` requires a `brandColor` and a drawable icon.
+- `icon` is either `{ d, kind: 'path' }` (an SVG path, taken from
+  [simple-icons](https://simpleicons.org)) or `{ kind: 'image', src }` for marks
+  that ship only as raster — iNaturalist isn't in simple-icons and reuses
+  `public/images/inaturalist-bird-white.png`.
+- `brandColor` is applied as an inline `style`, never a `bg-[...]` class:
+  Tailwind only emits utilities it can see as literal strings, so an
+  interpolated class would render with no background at all. Hover uses the
+  static `hover:brightness-90` instead of a second hardcoded shade per brand.
 
 ## Professional page
 

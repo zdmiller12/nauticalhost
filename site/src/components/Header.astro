@@ -15,14 +15,14 @@ if (!wheel.ok) throw new Error(`The site mark could not be built: ${wheel.error}
 <header class="border-b border-line">
   <nav class="relative mx-auto flex max-w-3xl items-center justify-between px-4 py-4 text-sm">
     {/*
-      Decoration, in the margin the nav leaves empty — hung off the left edge
-      rather than placed inside, so it claims that space without moving the
-      links. It is purely ornamental, so below `lg` (where there is no margin
-      to hang in) it simply goes away.
+      Hung off the left edge rather than placed inside, so it claims the
+      margin the nav leaves empty without moving the links. Below `lg`
+      (where there is no margin to hang in) it simply goes away.
     */}
-    <span
-      aria-hidden="true"
-      class="pointer-events-none absolute right-full top-1/2 hidden -translate-y-1/2 pr-5 text-clay lg:block"
+    <a
+      href="/"
+      aria-label="Home"
+      class="absolute right-full top-1/2 hidden -translate-y-1/2 pr-5 text-clay hover:text-clay lg:block"
     >
       <svg
         viewBox={`0 0 ${WHEEL.canvas} ${WHEEL.canvas}`}
@@ -32,10 +32,11 @@ if (!wheel.ok) throw new Error(`The site mark could not be built: ${wheel.error}
       >
         {wheel.value.map((d) => <path d={d} fill="currentColor" fill-rule="evenodd" />)}
       </svg>
-    </span>
+    </a>
     <div class="flex flex-wrap gap-6">
       <a href="/" class={linkClass('/')}>Home</a>
       <a href="/compendium" class={linkClass('/compendium')}>Compendium</a>
+      <a href="/personal" class={linkClass('/personal')}>Personal</a>
       <a href="/professional" class={linkClass('/professional')}>Professional</a>
       <a href="/widgets" class={linkClass('/widgets')}>Widgets</a>
     </div>

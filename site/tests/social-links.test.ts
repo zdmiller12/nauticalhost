@@ -3,7 +3,7 @@ import { socialLinks } from '../src/data/social-links';
 
 describe('socialLinks', () => {
   it('lists GitHub, LinkedIn, and Email with usable urls', () => {
-    expect(socialLinks).toEqual([
+    expect(socialLinks.map(({ label, url }) => ({ label, url }))).toEqual([
       { label: 'GitHub', url: 'https://github.com/zdmiller12' },
       { label: 'iNaturalist', url: 'https://www.inaturalist.org/people/zachary_miller' },
       { label: 'LinkedIn', url: 'https://linkedin.com/in/zdmiller12' },
@@ -17,5 +17,22 @@ describe('socialLinks', () => {
       expect(link.label.length).toBeGreaterThan(0);
       expect(link.url.length).toBeGreaterThan(0);
     }
+  });
+
+  it('gives every link a brand color and a drawable mark', () => {
+    for (const link of socialLinks) {
+      expect(link.brandColor).toMatch(/^(#[0-9a-f]{6}|var\(--color-[a-z-]+\))$/);
+      if (link.icon.kind === 'path') {
+        // A `d` that does not start with a move-to draws nothing at all.
+        expect(link.icon.d).toMatch(/^M/);
+      } else {
+        expect(link.icon.src).toMatch(/^\/images\/.+\.(png|svg)$/);
+      }
+    }
+  });
+
+  it('draws iNaturalist from the image the compendium button already uses', () => {
+    const inaturalist = socialLinks.find((link) => link.label === 'iNaturalist');
+    expect(inaturalist?.icon).toEqual({ kind: 'image', src: '/images/inaturalist-bird-white.png' });
   });
 });
