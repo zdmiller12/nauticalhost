@@ -97,19 +97,11 @@ export function findFractions(value: number): Approximation[] | null {
 const SIGNIFICANT_DIGITS = 3;
 
 /**
- * Render an error, always in exponential form.
+ * Render the absolute error, always in exponential form.
  *
- * Both error columns use this. They are read down the column rather than one
- * at a time — the point of three rows is that each is nearer than the last —
- * and a column that switched notation part way down reads as two columns.
- * Holding one notation puts the comparison in the exponent, where it can be
- * seen at a glance.
- *
- * It also puts the two columns on one scale. Relative error is reported as
- * the ratio the spec asks for rather than as a percentage: scaling by 100
- * would push these into positive exponents (`4.72e+0%` for a 4.72% miss),
- * which is a worse read than the plain ratio beside the absolute error it is
- * derived from.
+ * Read down the column rather than one row at a time — the point of three
+ * rows is that each is nearer than the last — so a fixed notation puts the
+ * comparison in the exponent, where it can be seen at a glance.
  *
  * An exact hit is the one exception: it has no magnitude to state, and
  * `0.00e+0` is noise where a bare zero is unmistakable.
@@ -117,6 +109,20 @@ const SIGNIFICANT_DIGITS = 3;
 export function formatScientific(value: number): string {
   if (value === 0) return '0';
   return value.toExponential(SIGNIFICANT_DIGITS - 1);
+}
+
+/**
+ * Render the relative error as a percentage, to the same significant-digit
+ * count as `formatScientific`.
+ *
+ * `toPrecision` stays in plain decimal notation for every magnitude this
+ * widget produces (its exponential cutoff is -7, past where these errors
+ * fall), so a 1-in-a-million miss reads as `0.0000442%` rather than jumping
+ * to exponent notation mid-column.
+ */
+export function formatPercent(value: number): string {
+  if (value === 0) return '0%';
+  return `${(value * 100).toPrecision(SIGNIFICANT_DIGITS)}%`;
 }
 
 /** Two places beyond the six an input can carry, so a near miss still shows. */
