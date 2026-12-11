@@ -14,9 +14,9 @@ objects:
       top: 0.09590326486341921
     description: null
     details:
-      commonName: ""
+      commonName: "Carolina Sphinx"
       inaturalistObservationId: 415483021
-      scientificName: "Manduca"
+      scientificName: "Manduca sexta"
     objectType: organism
   - boundingBox:
       bottom: 0.5978012344781213
