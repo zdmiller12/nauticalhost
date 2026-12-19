@@ -292,18 +292,38 @@ lightness. That is fine for `TierBadge`, where an 8 px dot sits beside the words
 adjacent label, sits on variable terrain, and must be told from six siblings at a
 glance.
 
-The tokens are **retuned in place**: same family, widened lightness *and* chroma
-range so all seven separate at pin size, validated for contrast in both light and
-dark. `TierBadge` picks the change up with no edit.
+Tier is an **ordinal** scale — swapping S and F changes the meaning — so the ramp
+stays **one hue with monotone lightness steps**, and the fix is to widen the
+lightness span rather than to introduce hues. A multi-hue ramp would be a rainbow,
+which hides the ordering it is supposed to show.
 
-One palette, used everywhere, was chosen over a map-specific ramp so a tier never
-reads as two different colors depending on which page you are on. The cost is that
-badge appearance shifts slightly site-wide — accepted deliberately, since the
-alternative is a palette that cannot do the job it is being asked to do.
+Measured against the four ordinal checks (monotone lightness, adjacent ΔL ≥ 0.06,
+light-end contrast ≥ 2:1 on surface, hue spread ≤ 40°), the current ramp fails
+three:
 
-Only tiers C and E appear in the collection today, so the ramp's contrast is
-validated independently of which tiers are currently in use rather than by eye
-against live data.
+```
+[PASS] Lightness monotone
+[FAIL] Adjacent ΔL          gaps 0.043–0.058, floor 0.06
+[FAIL] Light-end contrast   #d8d4c8 at 1.38:1 vs #faf6ef, floor 2:1
+[FAIL] Single hue           hue spread 41°, ceiling 40°
+```
+
+**Retuned, the ramp needs a dark-mode counterpart it does not currently have.**
+`.dark` overrides the neutrals and `--color-clay` but no tier token, which is only
+survivable because every current step is mid-tone — the same property that makes
+the steps indistinguishable. Widening the span puts the dark end below usable
+contrast on `#211e1a`, so dark mode gets its own *selected* steps on the same hue,
+not an automatic flip. In both modes S is the step furthest from the surface and F
+the nearest, so "S stands out most" reads the same way in either theme.
+
+One hue family, used everywhere, was chosen over a map-specific ramp so a tier
+never reads as two different colors depending on which page you are on. The cost
+is that badge appearance shifts site-wide, and more than slightly — accepted
+deliberately, since the alternative is a palette that cannot do the job it is
+being asked to do.
+
+Only tiers C and E appear in the collection today, so the ramp is validated
+against the numeric checks rather than by eye against live data.
 
 ## Photo-page prev/next
 
