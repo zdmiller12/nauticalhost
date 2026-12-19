@@ -1,0 +1,70 @@
+---
+import { OPENSTREETMAP, type TileSource } from '../lib/slippy-map';
+
+interface Props {
+  label: string;
+  latitude: number;
+  longitude: number;
+  source?: TileSource;
+}
+
+// `latitude`/`longitude` come from `formatLocation`, already rounded to ~1km.
+// Swapping tile hosts is one `source` away: pass a different `TileSource`, or
+// change the default in `slippy-map.ts`.
+const { label, latitude, longitude, source = OPENSTREETMAP } = Astro.props;
+
+const buttonClass =
+  'flex h-9 w-9 items-center justify-center rounded-full border border-line bg-paper/90 text-ink shadow-sm transition-colors hover:text-clay disabled:opacity-40 disabled:hover:text-ink';
+---
+<figure
+  data-photo-map
+  data-latitude={latitude}
+  data-longitude={longitude}
+  data-tiles={source.template}
+  aria-label={`Map of where this photo was taken, near ${label}`}
+  class="group relative data-expanded:fixed data-expanded:inset-0 data-expanded:z-50 data-expanded:bg-black/95"
+>
+  <!-- Mirrors PhotoViewer's wrapper: the control cluster's `absolute bottom-3
+       right-3` is measured against this, and `h-full` in expanded mode anchors
+       it to the viewport corner. -->
+  <div class="relative group-data-expanded:h-full">
+    <div
+      data-map-stage
+      class="relative h-48 cursor-grab touch-pan-y overflow-hidden rounded-lg bg-line/40 active:cursor-grabbing group-data-expanded:h-full group-data-expanded:rounded-none"
+    >
+      <!-- Tiles are appended by photo-map.ts. With JS off this stays empty and
+           the Location link in the Details list remains the way to the map. -->
+      <div data-map-tiles class="absolute inset-0" aria-hidden="true"></div>
+      <div data-map-pin class="absolute -translate-x-1/2 -translate-y-full" aria-hidden="true">
+        <svg viewBox="0 0 24 24" class="h-7 w-7 drop-shadow-[0_1px_1px_rgba(0,0,0,0.5)]" aria-hidden="true">
+          <path
+            d="M12 23s7.5-8.7 7.5-13.5a7.5 7.5 0 1 0-15 0C4.5 14.3 12 23 12 23Z"
+            class="fill-clay stroke-paper"
+            stroke-width="1.5"
+          />
+          <circle cx="12" cy="9.5" r="2.75" class="fill-paper" />
+        </svg>
+      </div>
+    </div>
+    <div class="absolute bottom-3 right-3 flex gap-2">
+      <button type="button" data-map-action="zoom-out" aria-label="Zoom out" class={buttonClass}>
+        <svg viewBox="0 0 20 20" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 10h12" /></svg>
+      </button>
+      <button type="button" data-map-action="zoom-in" aria-label="Zoom in" class={buttonClass}>
+        <svg viewBox="0 0 20 20" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 10h12M10 4v12" /></svg>
+      </button>
+      <button type="button" data-map-action="expand" aria-label="Open full map" aria-pressed="false" class={buttonClass}>
+        <svg viewBox="0 0 20 20" class="h-4 w-4 group-data-expanded:hidden" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 4h4v4M8 16H4v-4M16 4l-5 5M4 16l5-5" /></svg>
+        <svg viewBox="0 0 20 20" class="hidden h-4 w-4 group-data-expanded:block" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" /></svg>
+      </button>
+    </div>
+    <!-- Required by the tile provider's usage policy, so it stays visible in
+         both the inline and the expanded view. -->
+    <p class="absolute bottom-1 left-2 text-[10px] leading-tight text-ink-muted">
+      <a href={source.href} target="_blank" rel="noopener" class="bg-paper/80 px-1 hover:underline">
+        {source.attribution}
+      </a>
+    </p>
+  </div>
+</figure>
+<script src="../scripts/photo-map.ts"></script>

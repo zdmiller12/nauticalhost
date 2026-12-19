@@ -10,6 +10,12 @@
   alphabetical position rather than appending them.
 - **Money is integer minor units.** Never hold a currency amount in a float;
   see `src/lib/balance-accounts.ts`.
+- **Published coordinates are rounded, and the map must not out-zoom them.**
+  `formatLocation` (`src/lib/photo-display.ts`) rounds to
+  `COORDINATE_DECIMALS` (~1km) and returns `latitude`/`longitude` alongside the
+  label; `PhotoMap.astro` takes those, never `photo.data.latitude`. `MAX_ZOOM`
+  in `src/lib/slippy-map.ts` is capped for the same reason — raising it would
+  imply a precision the published data does not have.
 - **Every page shares one measure, and one left edge.** `BaseLayout` is
   `max-w-3xl` and takes no width option; the nav starts on the same line. A
   page that needs more room borrows the left margin (see the Widgets

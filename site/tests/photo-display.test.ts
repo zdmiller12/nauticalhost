@@ -71,9 +71,19 @@ describe('formatLocation', () => {
   it('rounds to about a kilometer and labels hemispheres', () => {
     expect(formatLocation(37.162349, -80.447362)).toEqual({
       label: '37.16° N, 80.45° W',
+      latitude: 37.16,
+      longitude: -80.45,
       mapUrl: 'https://www.openstreetmap.org/?mlat=37.16&mlon=-80.45#map=13/37.16/-80.45',
     });
     expect(formatLocation(-33.8568, 151.2153)?.label).toBe('33.86° S, 151.22° E');
+  });
+
+  // The map component reads these instead of photo.data.latitude, so that the
+  // ~1km rounding cannot be bypassed by a consumer that forgets about it.
+  it('returns the rounded coordinates as numbers, never the raw input', () => {
+    const location = formatLocation(37.162349, -80.447362)!;
+    expect(location.latitude).toBe(37.16);
+    expect(location.longitude).toBe(-80.45);
   });
 
   it('returns null when either coordinate is missing', () => {

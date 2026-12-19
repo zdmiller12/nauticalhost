@@ -37,6 +37,9 @@ const COORDINATE_DECIMALS = 2;
 
 export interface DisplayLocation {
   label: string;
+  /** Rounded to `COORDINATE_DECIMALS`, so consumers cannot publish the raw fix. */
+  latitude: number;
+  longitude: number;
   mapUrl: string;
 }
 
@@ -45,5 +48,10 @@ export function formatLocation(latitude: number | null, longitude: number | null
   const lat = latitude.toFixed(COORDINATE_DECIMALS);
   const lon = longitude.toFixed(COORDINATE_DECIMALS);
   const label = `${Math.abs(latitude).toFixed(COORDINATE_DECIMALS)}° ${latitude < 0 ? 'S' : 'N'}, ${Math.abs(longitude).toFixed(COORDINATE_DECIMALS)}° ${longitude < 0 ? 'W' : 'E'}`;
-  return { label, mapUrl: `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=13/${lat}/${lon}` };
+  return {
+    label,
+    latitude: Number(lat),
+    longitude: Number(lon),
+    mapUrl: `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=13/${lat}/${lon}`,
+  };
 }
