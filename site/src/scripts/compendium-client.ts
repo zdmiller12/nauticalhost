@@ -56,6 +56,12 @@ if (dataEl && gridEl && selectEl && fromEl && toEl && countEl) {
   const initial = parseBrowseState(new URLSearchParams(window.location.search));
   writeControls(initial);
   apply(initial);
+  // Rewrite the URL to what it actually describes: a malformed `from` or an
+  // unknown tier was silently dropped by `parseBrowseState` above, so without
+  // this the address bar would go on claiming a filter nothing is applying.
+  // The existing hash (a deep link to a #photo-… card) isn't part of browse
+  // state, so it's preserved rather than passed through `compendiumHref`.
+  window.history.replaceState(null, '', compendiumHref(initial) + window.location.hash);
   const target = window.location.hash && document.getElementById(window.location.hash.slice(1));
   if (target) target.scrollIntoView({ block: 'center' });
 

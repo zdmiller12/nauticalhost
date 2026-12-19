@@ -2,8 +2,8 @@
 import type { CollectionEntry } from 'astro:content';
 import TierBadge from './TierBadge.astro';
 import { photoCardId, photoHref } from '../lib/compendium-routes';
-import { objectName, photoTitle } from '../lib/photo-display';
 import { DEFAULT_BROWSE_STATE } from '../lib/photo-browse';
+import { objectName, photoTitle } from '../lib/photo-display';
 
 interface Props {
   photo: CollectionEntry<'photos'>;

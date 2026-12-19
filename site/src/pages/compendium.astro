@@ -1,8 +1,8 @@
 ---
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import PhotoCard from '../components/PhotoCard.astro';
 import BrowseControls from '../components/BrowseControls.astro';
+import PhotoCard from '../components/PhotoCard.astro';
 import { DEFAULT_SORT, SORT_KEYS, SORT_LABELS, sortPhotos, toPhotoSummary } from '../lib/photo-sort';
 
 const allPhotos = await getCollection('photos');

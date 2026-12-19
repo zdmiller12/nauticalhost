@@ -146,20 +146,6 @@ describe('compendium-client', () => {
     expect(() => chooseSort('date')).not.toThrow();
   });
 
-  it('skips reordering when the grid has no card for a sorted slug', async () => {
-    document.body.innerHTML = `
-      <script type="application/json" id="photo-data">${JSON.stringify(photos)}</script>
-      <select id="sort-select">
-        <option value="date">Date</option>
-      </select>
-      <ul id="photo-grid"></ul>
-    `;
-    await loadModule();
-
-    chooseSort('date');
-
-    expect(document.getElementById('photo-grid')!.children.length).toBe(0);
-  });
 });
 
 describe('compendium-client filtering', () => {
@@ -249,6 +235,42 @@ describe('compendium-client filtering', () => {
       <ul id="photo-grid"></ul>
     `;
     await expect(loadModule()).resolves.toBeUndefined();
+  });
+
+  it('drops a malformed from= from the URL on load', async () => {
+    window.history.replaceState(null, '', '/compendium?from=garbage');
+    renderMarkup();
+    await loadModule();
+
+    expect(window.location.search).toBe('');
+  });
+
+  it('drops an unknown tier from the URL on load', async () => {
+    window.history.replaceState(null, '', '/compendium?tiers=S,Z,A');
+    renderMarkup();
+    await loadModule();
+
+    expect(window.location.search).toBe('?tiers=S,A');
+  });
+
+  it('leaves a canonical URL byte-identical on load', async () => {
+    window.history.replaceState(null, '', '/compendium?sort=tier&from=2026-06-01');
+    renderMarkup();
+    await loadModule();
+
+    expect(window.location.href).toBe('http://localhost:3000/compendium?sort=tier&from=2026-06-01');
+  });
+
+  it('preserves an existing #photo-… hash when normalising the URL', async () => {
+    window.history.replaceState(null, '', '/compendium?from=garbage#photo-c');
+    renderMarkup();
+    const card = document.getElementById('photo-c')!;
+    card.scrollIntoView = vi.fn();
+    await loadModule();
+
+    expect(window.location.search).toBe('');
+    expect(window.location.hash).toBe('#photo-c');
+    expect(card.scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
   });
 
   it('skips a sorted photo that has no card in the grid', async () => {
