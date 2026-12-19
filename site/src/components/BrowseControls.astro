@@ -1,0 +1,48 @@
+---
+import { SORT_KEYS, SORT_LABELS, TIERS } from '../lib/photo-sort';
+import { TIER_DOT_CLASS } from '../lib/tier-color';
+
+interface Props {
+  earliest: string;
+  latest: string;
+  total: number;
+}
+
+const { earliest, latest, total } = Astro.props;
+
+const fieldClass = 'rounded border border-line bg-paper px-2 py-1 text-ink';
+const groupLabelClass = 'text-xs font-semibold uppercase tracking-wider text-ink-muted';
+---
+<div class="mt-4 space-y-3 rounded-lg border border-line bg-paper p-3 text-sm text-ink-muted">
+  <label class="flex items-center gap-2">
+    Sort by
+    <select id="sort-select" class={fieldClass}>
+      {SORT_KEYS.map((key) => <option value={key}>{SORT_LABELS[key]}</option>)}
+    </select>
+  </label>
+
+  <fieldset>
+    <legend class={groupLabelClass}>Tiers</legend>
+    <div class="mt-1.5 flex flex-wrap gap-x-3 gap-y-1.5">
+      {TIERS.map((tier) => (
+        <label class="flex items-center gap-1.5">
+          <input type="checkbox" data-tier-filter value={tier} checked class="accent-clay" />
+          <span class={`h-2 w-2 rounded-full ${TIER_DOT_CLASS[tier]}`}></span>
+          {tier}
+        </label>
+      ))}
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend class={groupLabelClass}>Dates</legend>
+    <div class="mt-1.5 flex flex-wrap items-center gap-2">
+      <input type="date" id="filter-from" min={earliest} max={latest} aria-label="Earliest capture date" class={fieldClass} />
+      <span aria-hidden="true">&rarr;</span>
+      <input type="date" id="filter-to" min={earliest} max={latest} aria-label="Latest capture date" class={fieldClass} />
+    </div>
+  </fieldset>
+
+  <!-- aria-live so a filter change is announced, not just rendered. -->
+  <p id="browse-count" aria-live="polite">{total} of {total} photos</p>
+</div>
