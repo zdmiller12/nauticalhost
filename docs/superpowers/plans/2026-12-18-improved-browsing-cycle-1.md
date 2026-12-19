@@ -1353,9 +1353,18 @@ if (activeNav && dataEl && isFiltered(state.filter)) {
 }
 ```
 
-Leave the arrow-key handler below it unchanged — it finds `a[rel="prev"]` /
-`a[rel="next"]`, and a `hidden` anchor is not clickable, so a filtered end of the
-sequence correctly does nothing.
+The arrow-key handler below it needs ONE change: scope its selector to
+`a[rel="${rel}"]:not([hidden])`.
+
+An earlier draft of this plan asserted that a `hidden` anchor is not clickable and
+that the handler could be left alone. That is false — `.click()` on a hidden `<a>`
+still performs its default action. Because prev/next now always render an anchor
+(hidden at a boundary) where previously only a `<span>` existed, leaving the
+handler unscoped would navigate on every first/last photo, and at a *filtered*
+boundary it would follow the stale prerendered href to a photo the filter excludes
+— the exact bug this task exists to prevent. `setDirection` must also neutralize
+that stale `href` (and `title`) in its no-neighbour branch, so the DOM never
+advertises a link the filter has ruled out.
 
 - [ ] **Step 6: Run the tests to verify they pass**
 
