@@ -1,15 +1,48 @@
 // @vitest-environment happy-dom
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
+// photo-nav.ts attaches its keydown listener to `document` at module scope,
+// and `loadModule` deliberately re-imports it fresh per test via
+// vi.resetModules(). Without this cleanup, every prior test's listener (with
+// its own closed-over, by-then-detached `activeNav`) stays attached and
+// fires too — harmless for tests that replace `.click()` with a spy, but it
+// would let a stale listener perform a *real* navigation during the tests
+// below that dispatch a genuine keydown and assert on `window.location`.
+const realAddEventListener = document.addEventListener.bind(document);
+let keydownHandlers: EventListenerOrEventListenerObject[] = [];
+
+beforeEach(() => {
+  keydownHandlers = [];
+  document.addEventListener = ((
+    type: string,
+    handler: EventListenerOrEventListenerObject,
+    options?: boolean | AddEventListenerOptions,
+  ) => {
+    if (type === 'keydown') keydownHandlers.push(handler);
+    return realAddEventListener(type, handler, options);
+  }) as typeof document.addEventListener;
+});
+
+afterEach(() => {
+  for (const handler of keydownHandlers) document.removeEventListener('keydown', handler as EventListener);
+  document.addEventListener = realAddEventListener;
+});
+
+// Mirrors PhotoNav.astro's real shape: both the anchor and the disabled span
+// are always rendered per direction, with exactly one of the pair hidden.
 function renderNavs(): void {
   document.body.innerHTML = `
     <nav data-sort-nav="date">
       <a rel="prev" href="/compendium/photos/newer">Previous</a>
+      <span hidden>Previous</span>
       <a rel="next" href="/compendium/photos/older">Next</a>
+      <span hidden>Next</span>
     </nav>
     <nav data-sort-nav="tier" hidden>
+      <a rel="prev" hidden href="#">Previous</a>
       <span>Previous</span>
       <a rel="next" href="/compendium/photos/worse?sort=tier">Next</a>
+      <span hidden>Next</span>
     </nav>
     <input id="search" />
   `;
@@ -100,6 +133,15 @@ describe('photo-nav', () => {
     document.body.innerHTML = '';
     await loadModule();
     expect(() => press('ArrowRight')).not.toThrow();
+  });
+
+  it('does not navigate when the arrow key targets a hidden boundary anchor', async () => {
+    // A click-spy test (above) can't catch this: replacing .click() hides the
+    // real defect, which is that a hidden <a> still navigates when .click()'d.
+    await loadModule('?sort=tier');
+    const before = window.location.href;
+    press('ArrowLeft');
+    expect(window.location.href).toBe(before);
   });
 });
 
@@ -193,6 +235,17 @@ describe('photo-nav filtering', () => {
 
     expect(navLink('next').getAttribute('href')).toBe('/compendium/photos/c');
     expect(navCount()).toBe('2 of 3');
+  });
+
+  it('does not navigate past the filtered boundary via arrow key', async () => {
+    // Tiers S and B only -> [a, c]; 'a' has no previous in the filtered set.
+    await loadModule('?tiers=S,B');
+    const before = window.location.href;
+
+    press('ArrowLeft');
+
+    expect(window.location.href).toBe(before);
+    expect(navLink('prev').getAttribute('href')).not.toBe('/compendium/photos/b');
   });
 
   it('does nothing when the page ships no photo data', async () => {

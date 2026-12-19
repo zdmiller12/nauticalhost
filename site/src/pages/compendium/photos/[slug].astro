@@ -5,6 +5,7 @@ import PhotoMap from '../../../components/PhotoMap.astro';
 import PhotoNav from '../../../components/PhotoNav.astro';
 import PhotoViewer from '../../../components/PhotoViewer.astro';
 import TierBadge from '../../../components/TierBadge.astro';
+import { type NavPhoto } from '../../../lib/photo-browse';
 import {
   formatCamera,
   formatCaptureDate,
@@ -13,7 +14,6 @@ import {
   objectName,
   photoTitle,
 } from '../../../lib/photo-display';
-import { type NavPhoto } from '../../../lib/photo-browse';
 import { SORT_KEYS, photoPositions, toPhotoSummary, type SortNav } from '../../../lib/photo-sort';
 
 export async function getStaticPaths() {

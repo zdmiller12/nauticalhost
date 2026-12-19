@@ -30,6 +30,13 @@ if (activeNav && dataEl && isFiltered(state.filter)) {
       if (neighbor) {
         link.setAttribute('href', photoHref(neighbor.slug, state));
         link.setAttribute('title', neighbor.title);
+      } else {
+        // Neutralize the stale prerendered href rather than just hiding the
+        // anchor: a hidden <a> is still clickable via .click(), so a stale
+        // href would let the arrow-key handler navigate to a photo the
+        // filter excludes.
+        link.setAttribute('href', '#');
+        link.removeAttribute('title');
       }
     };
     setDirection('prev', ordered[index - 1]);
@@ -50,5 +57,8 @@ document.addEventListener('keydown', (event) => {
   // defaultPrevented: the expanded photo viewer claims the arrow keys for panning.
   if (!rel || !activeNav || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   if (isTyping(event.target)) return;
-  activeNav.querySelector<HTMLAnchorElement>(`a[rel="${rel}"]`)?.click();
+  // :not([hidden]) matters: a hidden <a> still performs its default action
+  // (navigation) when .click()'d, so without this an end-of-sequence
+  // boundary or a filtered-out neighbor would still be reachable by arrow key.
+  activeNav.querySelector<HTMLAnchorElement>(`a[rel="${rel}"]:not([hidden])`)?.click();
 });
