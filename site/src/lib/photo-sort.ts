@@ -1,8 +1,12 @@
 // Deliberately in tier-list rank order (best to worst), not alphabetical —
 // that ordering *is* the point of this type.
-export type Tier = 'S' | 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
+export const TIERS = ['S', 'A', 'B', 'C', 'D', 'E', 'F'] as const;
+export type Tier = (typeof TIERS)[number];
 
-const TIER_RANK: Record<Tier, number> = { S: 0, A: 1, B: 2, C: 3, D: 4, E: 5, F: 6 };
+// Derived from TIERS so the rank and the list can never disagree.
+const TIER_RANK: Record<Tier, number> = Object.fromEntries(
+  TIERS.map((tier, rank) => [tier, rank]),
+) as Record<Tier, number>;
 
 export interface PhotoSummary {
   datetime: string; // ISO 8601, so string comparison is chronological

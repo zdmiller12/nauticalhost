@@ -4,6 +4,7 @@ import {
   parseSortKey,
   photoPositions,
   sortPhotos,
+  TIERS,
   toPhotoSummary,
   type PhotoSummary,
 } from '../src/lib/photo-sort';
@@ -106,5 +107,20 @@ describe('photoPositions', () => {
       { datetime: '2026-01-01T00:00:00.000Z', slug: 'old-s', tier: 'S' },
     ];
     expect(photoPositions(tiered, 'tier').get('old-s')).toEqual({ index: 0, next: 'new-c', prev: null, total: 2 });
+  });
+});
+
+describe('TIERS', () => {
+  it('lists every tier once, best to worst', () => {
+    expect(TIERS).toEqual(['S', 'A', 'B', 'C', 'D', 'E', 'F']);
+  });
+
+  it('agrees with the order sortPhotos produces', () => {
+    const photos = [...TIERS].reverse().map((tier, i) => ({
+      datetime: `2026-01-0${i + 1}T00:00:00.000Z`,
+      slug: tier.toLowerCase(),
+      tier,
+    }));
+    expect(sortPhotos(photos, 'tier').map((p) => p.tier)).toEqual([...TIERS]);
   });
 });
