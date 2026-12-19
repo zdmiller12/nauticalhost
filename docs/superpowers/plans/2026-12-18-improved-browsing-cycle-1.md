@@ -609,7 +609,12 @@ describe('compendium-routes', () => {
 - [ ] **Step 2: Run it to verify it fails**
 
 Run: `cd site && npx vitest run tests/compendium-routes.test.ts`
-Expected: FAIL — type errors on the new signatures, and the filtered case returns no filter parameters.
+Expected: FAIL — the filtered case returns no filter parameters, and
+`compendiumHref(byTier)` is called with an object where the old signature wanted a
+sort key. Note that nothing in this repo type-checks (there is no `typescript`
+dependency; `tsx`, `esbuild` and Vite all strip types without checking), so the
+signature mismatch surfaces as a runtime failure — `browseQuery` receiving a
+string — rather than as a compile error.
 
 - [ ] **Step 3: Rewrite `compendium-routes.ts`**
 
@@ -669,7 +674,10 @@ unchanged — its assertions are about URLs that the default filter leaves alone
 - [ ] **Step 6: Verify the site still builds**
 
 Run: `cd site && npm run build`
-Expected: success, no type errors from the `.astro` call sites.
+Expected: success. The build strips types rather than checking them, so this
+confirms the `.astro` call sites still parse, import and render — not that their
+types line up. Type agreement at the call sites is verified by the runtime tests
+and by reading the three edited files against the new signatures.
 
 - [ ] **Step 7: Commit**
 
@@ -726,7 +734,7 @@ const groupLabelClass = 'text-xs font-semibold uppercase tracking-wider text-ink
 ---
 <div class="mt-4 space-y-3 rounded-lg border border-line bg-paper p-3 text-sm text-ink-muted">
   <label class="flex items-center gap-2">
-    <span data-sort-label>Sort by</span>
+    Sort by
     <select id="sort-select" class={fieldClass}>
       {SORT_KEYS.map((key) => <option value={key}>{SORT_LABELS[key]}</option>)}
     </select>
