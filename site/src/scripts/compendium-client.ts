@@ -1,4 +1,5 @@
 import { photoCardId, photoHref, compendiumHref } from '../lib/compendium-routes';
+import { DEFAULT_FILTER } from '../lib/photo-browse';
 import { DEFAULT_SORT, parseSortKey, sortPhotos, type PhotoSummary, type SortKey } from '../lib/photo-sort';
 
 const dataEl = document.getElementById('photo-data');
@@ -15,7 +16,7 @@ if (dataEl && gridEl && selectEl) {
     }
     // Carry the order into each photo page so its prev/next follow the grid.
     for (const link of gridEl.querySelectorAll<HTMLAnchorElement>('a[data-photo-link]')) {
-      link.setAttribute('href', photoHref(link.dataset.photoLink!, key));
+      link.setAttribute('href', photoHref(link.dataset.photoLink!, { filter: DEFAULT_FILTER, sort: key }));
     }
   };
 
@@ -33,6 +34,6 @@ if (dataEl && gridEl && selectEl) {
   selectEl.addEventListener('change', () => {
     const key = parseSortKey(selectEl.value);
     applySort(key);
-    window.history.replaceState(null, '', compendiumHref(key));
+    window.history.replaceState(null, '', compendiumHref({ filter: DEFAULT_FILTER, sort: key }));
   });
 }
