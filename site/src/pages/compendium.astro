@@ -1,6 +1,7 @@
 ---
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import BrowseControls from '../components/BrowseControls.astro';
 import PhotoCard from '../components/PhotoCard.astro';
 import { DEFAULT_SORT, SORT_KEYS, SORT_LABELS, sortPhotos, toPhotoSummary } from '../lib/photo-sort';
 
@@ -12,6 +13,12 @@ if (!r2Base) {
 
 const summaries = allPhotos.map((p) => toPhotoSummary(p.data));
 
+// Both ends of the capture range, so the date inputs cannot be dragged outside
+// the collection. `datetime` is ISO 8601, so string comparison is chronological.
+const days = summaries.map((p) => p.datetime.slice(0, 10)).sort();
+const earliest = days[0];
+const latest = days[days.length - 1];
+
 const orderedSlugs = sortPhotos(summaries, DEFAULT_SORT).map((p) => p.slug);
 const photosBySlug = new Map(allPhotos.map((p) => [p.data.slug, p]));
 const orderedPhotos = orderedSlugs.map((slug) => photosBySlug.get(slug)!);
@@ -19,17 +26,10 @@ const orderedPhotos = orderedSlugs.map((slug) => photosBySlug.get(slug)!);
 <BaseLayout title="Compendium" description="A browsable compendium of photography by Zack Miller.">
   <h1 class="text-2xl font-semibold">Compendium</h1>
   <p class="mt-2 text-ink-muted">
-    A curated collection of my photography, mostly of living things.
-    <a href="/compendium/about" class="text-clay hover:underline hover:underline-offset-4"> About the compendium</a>
+    A curated collection of my photography, mostly of living things.{' '}
+    <a href="/compendium/about" class="text-clay hover:underline hover:underline-offset-4">About the compendium.</a>
   </p>
-  <div class="mt-4 text-sm text-ink-muted">
-    <label class="flex items-center gap-2">
-      Sort by
-      <select id="sort-select" class="rounded border border-line bg-paper px-2 py-1 text-ink">
-        {SORT_KEYS.map((key) => <option value={key}>{SORT_LABELS[key]}</option>)}
-      </select>
-    </label>
-  </div>
+  <BrowseControls earliest={earliest} latest={latest} total={summaries.length} />
   <ul id="photo-grid" class="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
     {orderedPhotos.map((photo) => (
       <PhotoCard photo={photo} r2Base={r2Base} />

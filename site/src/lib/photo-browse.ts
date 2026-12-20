@@ -1,0 +1,80 @@
+import { DEFAULT_SORT, TIERS, parseSortKey, type PhotoSummary, type SortKey, type Tier } from './photo-sort';
+
+/** `YYYY-MM-DD`. Anything else in the URL is treated as absent. */
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+export interface BrowseFilter {
+  /** Inclusive lower bound on capture date; `null` means unbounded. */
+  from: string | null;
+  tiers: Tier[];
+  /** Inclusive upper bound on capture date; `null` means unbounded. */
+  to: string | null;
+}
+
+export interface BrowseState {
+  filter: BrowseFilter;
+  sort: SortKey;
+}
+
+/** A photo page's payload: a summary plus the title its nav links need. */
+export interface NavPhoto extends PhotoSummary {
+  title: string;
+}
+
+export const DEFAULT_FILTER: BrowseFilter = { from: null, tiers: [...TIERS], to: null };
+export const DEFAULT_BROWSE_STATE: BrowseState = { filter: DEFAULT_FILTER, sort: DEFAULT_SORT };
+
+export function isFiltered(filter: BrowseFilter): boolean {
+  return filter.from !== null || filter.to !== null || filter.tiers.length !== TIERS.length;
+}
+
+export function filterPhotos<T extends PhotoSummary>(photos: T[], filter: BrowseFilter): T[] {
+  const tiers = new Set(filter.tiers);
+  return photos.filter((photo) => {
+    // `datetime` is ISO 8601, so the first ten characters are the capture day
+    // and compare chronologically as strings against the YYYY-MM-DD bounds.
+    const day = photo.datetime.slice(0, 10);
+    if (!tiers.has(photo.tier)) return false;
+    if (filter.from && day < filter.from) return false;
+    return !(filter.to && day > filter.to);
+  });
+}
+
+const parseDate = (value: string | null): string | null => (value && DATE_PATTERN.test(value) ? value : null);
+
+/**
+ * An absent `tiers` param means every tier; a present one is an explicit
+ * selection, so `?tiers=` legitimately selects none and shows nothing.
+ */
+function parseTiers(value: string | null): Tier[] {
+  if (value === null) return [...TIERS];
+  const chosen = new Set(value.split(','));
+  return TIERS.filter((tier) => chosen.has(tier));
+}
+
+export function parseBrowseState(params: URLSearchParams): BrowseState {
+  return {
+    filter: {
+      from: parseDate(params.get('from')),
+      tiers: parseTiers(params.get('tiers')),
+      to: parseDate(params.get('to')),
+    },
+    sort: parseSortKey(params.get('sort')),
+  };
+}
+
+/**
+ * Built by hand rather than with `URLSearchParams.toString()`, which would
+ * percent-encode the commas in `tiers` into an unreadable `S%2CA`. Every value
+ * here comes from a constrained set — a sort key, a date matching
+ * `DATE_PATTERN`, or tier letters — so none of them needs escaping.
+ */
+export function browseQuery(state: BrowseState): string {
+  const { filter, sort } = state;
+  const parts: string[] = [];
+  if (sort !== DEFAULT_SORT) parts.push(`sort=${sort}`);
+  if (filter.from) parts.push(`from=${filter.from}`);
+  if (filter.to) parts.push(`to=${filter.to}`);
+  if (filter.tiers.length !== TIERS.length) parts.push(`tiers=${filter.tiers.join(',')}`);
+  return parts.length ? `?${parts.join('&')}` : '';
+}

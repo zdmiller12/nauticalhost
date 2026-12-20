@@ -5,6 +5,8 @@ import PhotoMap from '../../../components/PhotoMap.astro';
 import PhotoNav from '../../../components/PhotoNav.astro';
 import PhotoViewer from '../../../components/PhotoViewer.astro';
 import TierBadge from '../../../components/TierBadge.astro';
+import TierHelp from '../../../components/TierHelp.astro';
+import { type NavPhoto } from '../../../lib/photo-browse';
 import {
   formatCamera,
   formatCaptureDate,
@@ -21,10 +23,15 @@ export async function getStaticPaths() {
   const titles = new Map(photos.map((p) => [p.data.slug, photoTitle(p.data.objects)]));
   const neighbor = (slug: string | null) => (slug ? { slug, title: titles.get(slug)! } : null);
   const positionsByKey = SORT_KEYS.map((key) => [key, photoPositions(summaries, key)] as const);
+  const navPhotos: NavPhoto[] = photos.map((p) => ({
+    ...toPhotoSummary(p.data),
+    title: titles.get(p.data.slug)!,
+  }));
 
   return photos.map((photo) => ({
     params: { slug: photo.data.slug },
     props: {
+      navPhotos,
       navs: positionsByKey.map(([key, positions]): SortNav => {
         const { index, next, prev, total } = positions.get(photo.data.slug)!;
         return { index, key, next: neighbor(next), prev: neighbor(prev), total };
@@ -35,11 +42,12 @@ export async function getStaticPaths() {
 }
 
 interface Props {
+  navPhotos: NavPhoto[];
   navs: SortNav[];
   photo: CollectionEntry<'photos'>;
 }
 
-const { navs, photo } = Astro.props;
+const { navPhotos, navs, photo } = Astro.props;
 const { camera, datetime, file, latitude, lens, longitude, notes, objects, slug, tier } = photo.data;
 
 const r2Base = import.meta.env.PUBLIC_R2_BASE_URL ?? '';
@@ -64,6 +72,7 @@ const sectionHeadingClass = 'text-xs font-semibold uppercase tracking-wider text
 ---
 <BaseLayout title={title} description={notes ?? `${title}, from Zack Miller's photo compendium.`}>
   <PhotoNav navs={navs} slug={slug} />
+  <script type="application/json" id="photo-data" set:html={JSON.stringify(navPhotos)} />
 
   <header class="mt-8">
     <h1 class="text-2xl font-semibold">{title}</h1>
@@ -121,7 +130,7 @@ const sectionHeadingClass = 'text-xs font-semibold uppercase tracking-wider text
           <span class="text-ink-muted">· {formatCaptureTime(datetime)}</span>
         </dd>
 
-        <dt class="text-ink-muted">Tier</dt>
+        <dt class="text-ink-muted">Tier<TierHelp /></dt>
         <dd><TierBadge tier={tier} /></dd>
 
         {cameraLabel && (

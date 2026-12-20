@@ -34,14 +34,18 @@
   --color-sage: #8a9a6e;
   --color-lavender: #8d7a93;
 
-  /* Photo tier ordinal ramp, S (best) -> F (worst) */
-  --color-tier-s: #5f7a4a;
-  --color-tier-a: #748a5c;
-  --color-tier-b: #8a9a6e;
-  --color-tier-c: #9fa98c;
-  --color-tier-d: #b4b8a6;
-  --color-tier-e: #c7c7be;
-  --color-tier-f: #d8d4c8;
+  /* Photo tier ordinal ramp, S (best) -> F (worst). One hue (spread 1°),
+     monotone lightness, adjacent ΔL >= 0.06, light end 2.24:1 on --color-paper.
+     Validated with the dataviz skill's validate_palette.js --ordinal; see
+     docs/superpowers/specs/2026-12-18-improved-browsing-design.md. The dark
+     block below carries its own selected steps -- not an automatic flip. */
+  --color-tier-s: #253a0f;
+  --color-tier-a: #344d1e;
+  --color-tier-b: #44602c;
+  --color-tier-c: #55743b;
+  --color-tier-d: #6a8752;
+  --color-tier-e: #7f9b69;
+  --color-tier-f: #94af80;
 }
 
 :root {
@@ -55,4 +59,15 @@
   --color-ink-muted: #b8b0a0;
   --color-line: #3a352c;
   --color-clay: #c97a5e;
+
+  /* Tier ramp, selected for the dark surface rather than flipped: S remains
+     the step furthest from the surface, F the nearest, so "S stands out most"
+     reads the same in both themes. Dark end 2.38:1 on #211e1a. */
+  --color-tier-s: #c6e2b1;
+  --color-tier-a: #aecc98;
+  --color-tier-b: #97b67f;
+  --color-tier-c: #81a166;
+  --color-tier-d: #6d8b56;
+  --color-tier-e: #5b7545;
+  --color-tier-f: #496035;
 }

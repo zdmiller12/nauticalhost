@@ -8,6 +8,16 @@
  * widgets are otherwise entirely script-driven. `src/lib/help-tip.ts` adds the
  * dismissals a bare `<details>` has no notion of — the ✕, the "Close" link,
  * a click outside, and Escape.
+ *
+ * Those dismissals are wired by the `help-tips.ts` entry below, so this
+ * component works wherever it is dropped. They used to be wired only from
+ * `widgets-client.ts`, which left a `HelpTip` outside /widgets able to open
+ * but not to close.
+ *
+ * For the same reason the root resets the inherited type styles a heading can
+ * impose — `font-normal` and `normal-case`. A tip sits inside the label of the
+ * thing it explains, and a `<legend class="uppercase font-semibold">` would
+ * otherwise render a paragraph of prose in bold small caps.
  */
 interface Props {
   label: string;
@@ -15,7 +25,7 @@ interface Props {
 
 const { label } = Astro.props;
 ---
-<details data-help-tip class="relative ml-1 inline-block align-middle font-normal">
+<details data-help-tip class="relative ml-1 inline-block align-middle font-normal normal-case">
   <summary
     aria-label={label}
     class="inline-flex size-4 cursor-pointer list-none items-center justify-center rounded-full border border-line text-[0.625rem] leading-none text-ink-muted hover:border-clay hover:text-clay [&::-webkit-details-marker]:hidden"
@@ -45,3 +55,4 @@ const { label } = Astro.props;
     </p>
   </div>
 </details>
+<script src="../scripts/help-tips.ts"></script>
