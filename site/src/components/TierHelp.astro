@@ -13,7 +13,7 @@ import { TIER_DOT_CLASS } from '../lib/tier-color';
 import { TIER_MEANING } from '../lib/tier-meaning';
 ---
 <HelpTip label="What the tiers mean">
-  <p>Tiers rank a photo within the collection, best to worst.</p>
+  <p>Tiers rank photo quality within the Compendium.</p>
   <ul class="mt-2 space-y-1">
     {TIERS.map((tier) => (
       <li class="flex items-center gap-2">
@@ -24,6 +24,6 @@ import { TIER_MEANING } from '../lib/tier-meaning';
   </ul>
   <p class="mt-3 text-ink-muted">
     A, B, C, D and F are the American letter grades &mdash; a sequence that skips E. That
-    free letter is what "empty" uses: a photo at E has no grade rather than a bad one.
+    free letter is what "empty" uses: a photo at E has no tier rather than a bad one.
   </p>
 </HelpTip>
