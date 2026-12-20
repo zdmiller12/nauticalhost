@@ -32,4 +32,26 @@ describe('compendium-routes', () => {
     expect(compendiumHref(byTier, '5G7A0001')).toBe('/compendium?sort=tier#photo-5G7A0001');
     expect(compendiumHref(DEFAULT_BROWSE_STATE, '5G7A0001')).toBe('/compendium#photo-5G7A0001');
   });
+
+  it('percent-encodes a slug containing URL-significant characters in photoHref', () => {
+    // A slug reaches photoHref from DOM text re-parsed on photo pages
+    // (see photo-nav.ts), so it is not treated as trusted even though
+    // today's real slugs are plain alphanumeric. A space or a `?`/`#`
+    // must stay inside the path component rather than terminating it.
+    expect(photoHref('weird slug', DEFAULT_BROWSE_STATE)).toBe('/compendium/photos/weird%20slug');
+    expect(photoHref('weird?slug', DEFAULT_BROWSE_STATE)).toBe('/compendium/photos/weird%3Fslug');
+    expect(photoHref('weird#slug', DEFAULT_BROWSE_STATE)).toBe('/compendium/photos/weird%23slug');
+  });
+
+  it('percent-encodes the fragment in compendiumHref for the same not-fully-trusted slug', () => {
+    expect(compendiumHref(DEFAULT_BROWSE_STATE, 'weird slug')).toBe(
+      '/compendium#photo-weird%20slug',
+    );
+    expect(compendiumHref(DEFAULT_BROWSE_STATE, 'weird?slug')).toBe(
+      '/compendium#photo-weird%3Fslug',
+    );
+    expect(compendiumHref(DEFAULT_BROWSE_STATE, 'weird#slug')).toBe(
+      '/compendium#photo-weird%23slug',
+    );
+  });
 });

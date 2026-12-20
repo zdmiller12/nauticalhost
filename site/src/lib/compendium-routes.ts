@@ -8,9 +8,15 @@ export function photoCardId(slug: string): string {
 }
 
 export function photoHref(slug: string, state: BrowseState): string {
-  return `/compendium/photos/${slug}${browseQuery(state)}`;
+  // On photo pages this slug can arrive via photo-nav.ts from DOM text (a
+  // JSON blob re-parsed client-side), not just from trusted content
+  // collection data, so it is percent-encoded here rather than assumed safe.
+  return `/compendium/photos/${encodeURIComponent(slug)}${browseQuery(state)}`;
 }
 
 export function compendiumHref(state: BrowseState, slug?: string): string {
-  return `/compendium${browseQuery(state)}${slug ? `#${photoCardId(slug)}` : ''}`;
+  // photoCardId's output is a DOM id contract other modules depend on and
+  // must not change; encode only here, at the point this id is used as a
+  // URL fragment, for the same not-fully-trusted-slug reason as photoHref.
+  return `/compendium${browseQuery(state)}${slug ? `#${encodeURIComponent(photoCardId(slug))}` : ''}`;
 }
