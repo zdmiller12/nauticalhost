@@ -1,5 +1,5 @@
 import { compendiumHref, photoCardId, photoHref } from '../lib/compendium-routes';
-import { filterPhotos, parseBrowseState, type BrowseState } from '../lib/photo-browse';
+import { DEFAULT_VIEW, filterPhotos, parseBrowseState, type BrowseState } from '../lib/photo-browse';
 import { parseSortKey, sortPhotos, type PhotoSummary, type Tier } from '../lib/photo-sort';
 
 const dataEl = document.getElementById('photo-data');
@@ -21,6 +21,9 @@ if (dataEl && gridEl && selectEl && fromEl && toEl && countEl) {
       to: toEl.value || null,
     },
     sort: parseSortKey(selectEl.value),
+    // No View toggle is rendered yet, so thumbnails is genuinely the current
+    // view. Task 10 replaces this with a read of the toggle's radios.
+    view: DEFAULT_VIEW,
   });
 
   const writeControls = (state: BrowseState): void => {
