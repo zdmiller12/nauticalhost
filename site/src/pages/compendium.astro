@@ -3,7 +3,9 @@ import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import BrowseControls from '../components/BrowseControls.astro';
 import PhotoCard from '../components/PhotoCard.astro';
+import CompendiumMap from '../components/CompendiumMap.astro';
 import { DEFAULT_SORT, SORT_KEYS, SORT_LABELS, sortPhotos, toPhotoSummary } from '../lib/photo-sort';
+import { formatLocation } from '../lib/photo-display';
 
 const allPhotos = await getCollection('photos');
 const r2Base = import.meta.env.PUBLIC_R2_BASE_URL ?? '';
@@ -11,7 +13,17 @@ if (!r2Base) {
   console.warn('PUBLIC_R2_BASE_URL is not set — photo images will 404.');
 }
 
-const summaries = allPhotos.map((p) => toPhotoSummary(p.data));
+// Coordinates go through formatLocation, never photo.data.latitude: it rounds
+// to ~1km before anything is published, and the map must not be handed a
+// precision the rest of the site refuses to show.
+const summaries = allPhotos.map((photo) => {
+  const location = formatLocation(photo.data.latitude ?? null, photo.data.longitude ?? null);
+  return {
+    ...toPhotoSummary(photo.data),
+    latitude: location?.latitude ?? null,
+    longitude: location?.longitude ?? null,
+  };
+});
 
 // Both ends of the capture range, so the date inputs cannot be dragged outside
 // the collection. `datetime` is ISO 8601, so string comparison is chronological.
@@ -35,6 +47,9 @@ const orderedPhotos = orderedSlugs.map((slug) => photosBySlug.get(slug)!);
       <PhotoCard photo={photo} r2Base={r2Base} />
     ))}
   </ul>
+
+  <CompendiumMap />
+
   <script type="application/json" id="photo-data" set:html={JSON.stringify(summaries)} />
   <script src="../scripts/compendium-client.ts"></script>
 </BaseLayout>

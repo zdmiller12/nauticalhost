@@ -1,0 +1,96 @@
+---
+import { OPENSTREETMAP, type TileSource } from '../lib/slippy-map';
+
+interface Props {
+  source?: TileSource;
+}
+
+const { source = OPENSTREETMAP } = Astro.props;
+
+const buttonClass =
+  'flex h-9 w-9 items-center justify-center rounded-full border border-line bg-paper/90 text-ink shadow-sm transition-colors hover:text-clay disabled:opacity-40 disabled:hover:text-ink';
+---
+<!-- Hidden until compendium-client.ts switches the view, so the thumbnails
+     remain the no-JS presentation. Mirrors PhotoMap.astro's element contract:
+     the stage, the tile field and the three actions are what map-stage.ts
+     drives; everything else here belongs to compendium-map.ts. -->
+<figure
+  data-compendium-map
+  data-tiles={source.template}
+  aria-label="Map of where the photos in this collection were taken"
+  hidden
+  class="group relative mt-6 data-expanded:fixed data-expanded:inset-0 data-expanded:z-50 data-expanded:bg-black/95"
+>
+  <div class="relative group-data-expanded:h-full">
+    <div
+      data-map-stage
+      class="relative h-[28rem] cursor-grab touch-pan-y overflow-hidden rounded-lg bg-line/40 active:cursor-grabbing group-data-expanded:h-full group-data-expanded:rounded-none"
+    >
+      <div data-map-tiles class="absolute inset-0" aria-hidden="true"></div>
+      <!-- Markers are appended by compendium-map.ts. -->
+      <div data-map-markers class="absolute inset-0"></div>
+
+      <!-- Legend. compendium-map.ts fills exactly one of these two and hides
+           the other, per the active scale. -->
+      <div
+        data-map-legend
+        class="absolute left-3 top-3 max-w-[14rem] rounded-md border border-line bg-paper/90 p-2 text-xs text-ink-muted shadow-sm"
+      >
+        <ul data-legend-tiers class="space-y-1"></ul>
+        <div data-legend-dates hidden>
+          <div data-legend-gradient class="h-2 w-full rounded-sm"></div>
+          <div data-legend-rug class="relative mt-0.5 h-2 w-full" aria-hidden="true"></div>
+          <p class="mt-1 flex justify-between">
+            <span data-legend-from></span>
+            <span data-legend-to></span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Popup. The grid is filled with real PhotoCard nodes borrowed from
+           #photo-grid and returned on close; see map-popup.ts. -->
+      <div
+        data-map-popup
+        hidden
+        role="dialog"
+        aria-label="Photos at this location"
+        class="absolute z-10 w-56 rounded-md border border-line bg-paper p-2 text-xs shadow-lg"
+      >
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <p data-popup-label class="font-semibold text-ink"></p>
+            <p data-popup-count class="text-ink-muted"></p>
+          </div>
+          <button type="button" data-popup-action="close" aria-label="Close" class="text-ink-muted hover:text-clay">&times;</button>
+        </div>
+        <button
+          type="button"
+          data-popup-action="split"
+          hidden
+          class="mt-1.5 w-full rounded border border-line px-2 py-1 text-ink-muted hover:text-clay"
+        ></button>
+        <ul data-popup-grid class="mt-2 grid grid-cols-2 gap-1.5"></ul>
+      </div>
+    </div>
+
+    <div class="absolute bottom-3 right-3 flex gap-2">
+      <button type="button" data-map-action="zoom-out" aria-label="Zoom out" class={buttonClass}>
+        <svg viewBox="0 0 20 20" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 10h12" /></svg>
+      </button>
+      <button type="button" data-map-action="zoom-in" aria-label="Zoom in" class={buttonClass}>
+        <svg viewBox="0 0 20 20" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 10h12M10 4v12" /></svg>
+      </button>
+      <button type="button" data-map-action="expand" aria-label="Open full map" aria-pressed="false" class={buttonClass}>
+        <svg viewBox="0 0 20 20" class="h-4 w-4 group-data-expanded:hidden" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 4h4v4M8 16H4v-4M16 4l-5 5M4 16l5-5" /></svg>
+        <svg viewBox="0 0 20 20" class="hidden h-4 w-4 group-data-expanded:block" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" /></svg>
+      </button>
+    </div>
+
+    <!-- Required by the tile provider's usage policy. -->
+    <p class="absolute bottom-1 left-2 text-[10px] leading-tight text-ink-muted">
+      <a href={source.href} target="_blank" rel="noopener" class="bg-paper/80 px-1 hover:underline">
+        {source.attribution}
+      </a>
+    </p>
+  </div>
+</figure>
