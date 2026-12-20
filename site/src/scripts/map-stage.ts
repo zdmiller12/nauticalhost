@@ -20,7 +20,6 @@ export interface MapStage {
   /** The world-pixel center, already clamped for this frame. */
   center(): Point;
   destroy(): void;
-  render(): void;
   /** Stage pixels: the visible size of `[data-map-stage]`. */
   viewport(): Size;
   zoom(): number;
@@ -82,7 +81,6 @@ export function createMapStage(root: HTMLElement, options: MapStageOptions): Map
   const stage: MapStage = {
     center: () => center,
     destroy: () => listeners.abort(),
-    render: () => render(),
     viewport,
     zoom: () => zoom,
   };
