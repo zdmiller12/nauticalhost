@@ -1,4 +1,3 @@
-import { initHelpTips } from '../lib/help-tip';
 import { initBalanceAccounts } from './widget-balance-accounts';
 import { initDefinicon } from './widget-definicon';
 import { initFindYourFraction } from './widget-find-your-fraction';
@@ -57,7 +56,8 @@ if (sidebar) {
   setSidebarExpanded(sidebar, !isPhone());
 }
 
-initHelpTips(document);
+// Help popovers wire themselves from `HelpTip.astro`, so there is nothing to
+// initialise here.
 initBalanceAccounts();
 initDefinicon();
 initFindYourFraction();

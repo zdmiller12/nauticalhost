@@ -8,6 +8,11 @@
  * widgets are otherwise entirely script-driven. `src/lib/help-tip.ts` adds the
  * dismissals a bare `<details>` has no notion of — the ✕, the "Close" link,
  * a click outside, and Escape.
+ *
+ * Those dismissals are wired by the `help-tips.ts` entry below, so this
+ * component works wherever it is dropped. They used to be wired only from
+ * `widgets-client.ts`, which left a `HelpTip` outside /widgets able to open
+ * but not to close.
  */
 interface Props {
   label: string;
@@ -45,3 +50,4 @@ const { label } = Astro.props;
     </p>
   </div>
 </details>
+<script src="../scripts/help-tips.ts"></script>

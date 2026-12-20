@@ -5,6 +5,7 @@ import PhotoMap from '../../../components/PhotoMap.astro';
 import PhotoNav from '../../../components/PhotoNav.astro';
 import PhotoViewer from '../../../components/PhotoViewer.astro';
 import TierBadge from '../../../components/TierBadge.astro';
+import TierHelp from '../../../components/TierHelp.astro';
 import { type NavPhoto } from '../../../lib/photo-browse';
 import {
   formatCamera,
@@ -129,7 +130,7 @@ const sectionHeadingClass = 'text-xs font-semibold uppercase tracking-wider text
           <span class="text-ink-muted">· {formatCaptureTime(datetime)}</span>
         </dd>
 
-        <dt class="text-ink-muted">Tier</dt>
+        <dt class="text-ink-muted">Tier<TierHelp /></dt>
         <dd><TierBadge tier={tier} /></dd>
 
         {cameraLabel && (
