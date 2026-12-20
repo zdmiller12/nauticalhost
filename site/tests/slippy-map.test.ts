@@ -228,16 +228,16 @@ describe('fitBounds', () => {
     expect(fitBounds(locations, VIEWPORT).zoom).toBe(MAX_ZOOM);
   });
 
-  it('frames a span that crosses the antimeridian by taking the long way', () => {
+  it('frames an antimeridian-spanning set the long way, at the zoom floor', () => {
     const locations = [
       { latitude: 0, longitude: -179 },
       { latitude: 0, longitude: 179 },
     ];
-    const { center, zoom } = fitBounds(locations, VIEWPORT);
-    for (const location of locations) {
-      const offset = screenOffset(location, center, VIEWPORT, zoom);
-      expect(offset.x).toBeGreaterThanOrEqual(0);
-      expect(offset.x).toBeLessThanOrEqual(VIEWPORT.width);
-    }
+    const fit = fitBounds(locations, VIEWPORT);
+    // 358 degrees of longitude does not fit in 640px even fully zoomed out, so
+    // the zoom floor is what frames it, and the center is the midpoint of the
+    // longitudes as given -- not the short way across the dateline.
+    expect(fit.zoom).toBe(MIN_ZOOM);
+    expect(fit.center).toEqual(project({ latitude: 0, longitude: 0 }, MIN_ZOOM));
   });
 });

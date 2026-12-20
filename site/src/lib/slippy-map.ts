@@ -137,15 +137,8 @@ export function rescale(center: Point, zoom: number, nextZoom: number, offset: P
 /** Where `location` falls in stage pixels, given the map's world-pixel center. */
 export function screenOffset(location: LatLon, center: Point, viewport: Size, zoom: number): Point {
   const target = project(location, zoom);
-  const world = worldSize(zoom);
-  let dx = target.x - center.x;
-  // Handle antimeridian wrapping: if the difference is very large negative,
-  // the location is actually near the right edge, wrapped to the left
-  if (dx < -world / 2) {
-    dx += world;
-  }
   return {
-    x: dx + viewport.width / 2,
+    x: target.x - center.x + viewport.width / 2,
     y: target.y - center.y + viewport.height / 2,
   };
 }
@@ -169,22 +162,9 @@ export function fitBounds(locations: LatLon[], viewport: Size): { center: Point;
     return { center: project({ latitude: 0, longitude: 0 }, MIN_ZOOM), zoom: MIN_ZOOM };
   }
 
-  // Adjust longitudes for antimeridian crossing
-  const lons = locations.map((l) => l.longitude);
-  const minLon = Math.min(...lons);
-  const maxLon = Math.max(...lons);
-  const isAntimeridianCrossing = maxLon - minLon > 180;
-
   // Measure at zoom 0 and scale: the world doubles per zoom level, so a span
   // measured once answers the question at every zoom.
-  const points = locations.map((location, i) => {
-    let lon = location.longitude;
-    if (isAntimeridianCrossing && lon < 0) {
-      lon += 360;
-    }
-    return project({ ...location, longitude: lon }, 0);
-  });
-
+  const points = locations.map((location) => project(location, 0));
   const xs = points.map((point) => point.x);
   const ys = points.map((point) => point.y);
   const minX = Math.min(...xs);
