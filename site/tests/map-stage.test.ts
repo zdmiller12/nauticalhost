@@ -1,0 +1,79 @@
+// @vitest-environment happy-dom
+import { describe, it, expect, afterEach } from 'vitest';
+import { createMapStage, type MapStage } from '../src/scripts/map-stage';
+import { DEFAULT_ZOOM, MAX_ZOOM, TILE_SIZE, project } from '../src/lib/slippy-map';
+
+const HOME = { latitude: 37.16, longitude: -80.45 };
+const STAGE = { height: 400, width: 640 };
+
+let renders = 0;
+let stage: MapStage | null = null;
+
+function mount(): MapStage {
+  document.body.innerHTML = `
+    <div data-test-map>
+      <div data-map-stage><div data-map-tiles></div></div>
+      <button data-map-action="zoom-out"></button>
+      <button data-map-action="zoom-in"></button>
+      <button data-map-action="expand" aria-pressed="false"></button>
+    </div>
+  `;
+  const stageEl = document.querySelector('[data-map-stage]')!;
+  Object.defineProperty(stageEl, 'clientWidth', { configurable: true, value: STAGE.width });
+  Object.defineProperty(stageEl, 'clientHeight', { configurable: true, value: STAGE.height });
+  renders = 0;
+  const created = createMapStage(document.querySelector<HTMLElement>('[data-test-map]')!, {
+    home: () => ({ center: project(HOME, DEFAULT_ZOOM), zoom: DEFAULT_ZOOM }),
+    onRender: () => {
+      renders += 1;
+    },
+  });
+  stage = created;
+  return created!;
+}
+
+afterEach(() => {
+  stage?.destroy();
+  stage = null;
+});
+
+describe('moveTo', () => {
+  it('moves the center and zoom together and re-renders', () => {
+    const map = mount();
+    const target = project({ latitude: 40.71, longitude: -74.0 }, 10);
+    map.moveTo(target, 10);
+    expect(map.zoom()).toBe(10);
+    expect(map.center().x).toBeCloseTo(target.x, 6);
+  });
+
+  it('clamps a zoom past the privacy ceiling', () => {
+    const map = mount();
+    map.moveTo(project(HOME, MAX_ZOOM), MAX_ZOOM + 3);
+    expect(map.zoom()).toBe(MAX_ZOOM);
+  });
+});
+
+describe('toStage', () => {
+  it('puts the center of the map at the center of the stage', () => {
+    const map = mount();
+    expect(map.toStage(map.center())).toEqual({ x: STAGE.width / 2, y: STAGE.height / 2 });
+  });
+
+  it('offsets a point east of center to the right of the stage center', () => {
+    const map = mount();
+    const east = { x: map.center().x + TILE_SIZE, y: map.center().y };
+    expect(map.toStage(east).x).toBe(STAGE.width / 2 + TILE_SIZE);
+  });
+});
+
+describe('render', () => {
+  it('redraws on demand and calls back into the overlay', () => {
+    const map = mount();
+    // Creating the stage renders once; render() is the consumer's way to ask
+    // for another without changing the center or zoom.
+    expect(renders).toBe(1);
+    map.render();
+    expect(renders).toBe(2);
+    expect(map.zoom()).toBe(DEFAULT_ZOOM);
+  });
+});

@@ -20,6 +20,11 @@ export interface MapStage {
   /** The world-pixel center, already clamped for this frame. */
   center(): Point;
   destroy(): void;
+  /** Jumps to a world-pixel center at a zoom, clamping the zoom to the cap. */
+  moveTo(center: Point, zoom: number): void;
+  render(): void;
+  /** World pixels to stage pixels, for placing an overlay this frame. */
+  toStage(point: Point): Point;
   /** Stage pixels: the visible size of `[data-map-stage]`. */
   viewport(): Size;
   zoom(): number;
@@ -81,6 +86,16 @@ export function createMapStage(root: HTMLElement, options: MapStageOptions): Map
   const stage: MapStage = {
     center: () => center,
     destroy: () => listeners.abort(),
+    moveTo: (target, targetZoom) => {
+      center = target;
+      zoom = clampZoom(targetZoom);
+      render();
+    },
+    render: () => render(),
+    toStage: (point) => {
+      const box = viewport();
+      return { x: point.x - center.x + box.width / 2, y: point.y - center.y + box.height / 2 };
+    },
     viewport,
     zoom: () => zoom,
   };
