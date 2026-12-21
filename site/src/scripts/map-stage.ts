@@ -11,6 +11,11 @@ import {
 import type { Point, Size } from '../lib/zoom';
 
 const KEYBOARD_PAN = 80;
+// Stage pixels a pointer must travel before a press counts as a drag. Below
+// this, it is an ordinary click or tap, and the pointer is left uncaptured so
+// its click reaches whatever element it landed on (a marker, say) rather than
+// being retargeted to the stage.
+const DRAG_THRESHOLD = 3;
 
 const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
 const midpoint = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
@@ -66,6 +71,8 @@ export function createMapStage(root: HTMLElement, options: MapStageOptions): Map
   // dropping and refetching them.
   const rendered = new Map<string, HTMLImageElement>();
   const pointers = new Map<number, Point>();
+  const starts = new Map<number, Point>();
+  const captured = new Set<number>();
   const start = options.home();
   let zoom = start.zoom;
   let center: Point = start.center;
@@ -193,7 +200,7 @@ export function createMapStage(root: HTMLElement, options: MapStageOptions): Map
     (event) => {
       const point = toStage(event);
       pointers.set(event.pointerId, point);
-      stageEl.setPointerCapture(event.pointerId);
+      starts.set(event.pointerId, point);
       if (pointers.size === 2) {
         const [a, b] = [...pointers.values()];
         pinch = { distance: distance(a, b), zoom };
@@ -215,6 +222,13 @@ export function createMapStage(root: HTMLElement, options: MapStageOptions): Map
         const target = Math.round(pinch.zoom + Math.log2(distance(a, b) / pinch.distance));
         zoomBy(target - zoom, anchorOf(midpoint(a, b)));
       } else {
+        if (!captured.has(event.pointerId)) {
+          const origin = starts.get(event.pointerId)!;
+          if (distance(point, origin) > DRAG_THRESHOLD) {
+            stageEl.setPointerCapture(event.pointerId);
+            captured.add(event.pointerId);
+          }
+        }
         panBy(point.x - previous.x, point.y - previous.y);
       }
     },
@@ -223,6 +237,8 @@ export function createMapStage(root: HTMLElement, options: MapStageOptions): Map
 
   const release = (event: PointerEvent): void => {
     pointers.delete(event.pointerId);
+    starts.delete(event.pointerId);
+    captured.delete(event.pointerId);
     if (pointers.size < 2) pinch = null;
   };
   stageEl.addEventListener('pointerup', release, { signal });

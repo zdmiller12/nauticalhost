@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { createMapStage, type MapStage } from '../src/scripts/map-stage';
 import { DEFAULT_ZOOM, MAX_ZOOM, TILE_SIZE, project } from '../src/lib/slippy-map';
 
@@ -75,5 +75,56 @@ describe('render', () => {
     map.render();
     expect(renders).toBe(2);
     expect(map.zoom()).toBe(DEFAULT_ZOOM);
+  });
+});
+
+describe('pointer capture', () => {
+  // happy-dom's getBoundingClientRect is all zeros, so client coords are stage coords.
+  const stageEl = () => document.querySelector<HTMLElement>('[data-map-stage]')!;
+  const pointer = (type: string, pointerId: number, clientX: number, clientY: number) =>
+    stageEl().dispatchEvent(new PointerEvent(type, { bubbles: true, clientX, clientY, pointerId }));
+
+  it('does not capture a press that never moves', () => {
+    mount();
+    const spy = vi.spyOn(stageEl(), 'setPointerCapture');
+    pointer('pointerdown', 1, 100, 100);
+    pointer('pointerup', 1, 100, 100);
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('does not capture movement below the drag threshold, and still pans', () => {
+    const map = mount();
+    const before = map.center();
+    const spy = vi.spyOn(stageEl(), 'setPointerCapture');
+    pointer('pointerdown', 1, 100, 100);
+    pointer('pointermove', 1, 102, 100);
+    expect(spy).not.toHaveBeenCalled();
+    expect(map.center().x).not.toBe(before.x);
+  });
+
+  it('captures once movement crosses the drag threshold, and not again on further moves', () => {
+    mount();
+    const spy = vi.spyOn(stageEl(), 'setPointerCapture');
+    pointer('pointerdown', 1, 100, 100);
+    pointer('pointermove', 1, 110, 100);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledWith(1);
+    pointer('pointermove', 1, 120, 100);
+    pointer('pointermove', 1, 130, 100);
+    expect(spy).toHaveBeenCalledTimes(1);
+    pointer('pointerup', 1, 130, 100);
+  });
+
+  it('releases the captured pointer id, so the next gesture starts uncaptured', () => {
+    mount();
+    const spy = vi.spyOn(stageEl(), 'setPointerCapture');
+    pointer('pointerdown', 1, 100, 100);
+    pointer('pointermove', 1, 110, 100);
+    pointer('pointerup', 1, 110, 100);
+    expect(spy).toHaveBeenCalledTimes(1);
+
+    pointer('pointerdown', 1, 200, 200);
+    pointer('pointermove', 1, 210, 200);
+    expect(spy).toHaveBeenCalledTimes(2);
   });
 });
