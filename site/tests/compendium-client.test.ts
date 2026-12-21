@@ -560,8 +560,23 @@ describe('the map popup', () => {
     splitButton.click();
 
     // Splitting the cluster zooms in and separates near-a/near-b into their
-    // own markers, so the marker count rises from the clustered total.
-    expect(document.querySelectorAll('[data-marker]').length).toBeGreaterThan(before);
+    // own markers, so the marker count rises from the clustered total. A
+    // raised count alone can't tell a correct pan toward the cluster's own
+    // centroid from a teleport to some other coordinates that also happens
+    // to separate them -- so pin the pan itself: the two now-separate
+    // markers must straddle the stage centre, the way compendium-map.test.ts's
+    // own unit test for the same "open" behavior does.
+    const markers = document.querySelectorAll<HTMLButtonElement>('[data-marker]');
+    expect(markers.length).toBeGreaterThan(before);
+    const aMarker = [...markers].find((marker) => marker.dataset.markerSlugs === 'near-a')!;
+    const bMarker = [...markers].find((marker) => marker.dataset.markerSlugs === 'near-b')!;
+    expect(aMarker).toBeDefined();
+    expect(bMarker).toBeDefined();
+    const meanX = (Number.parseFloat(aMarker.style.left) + Number.parseFloat(bMarker.style.left)) / 2;
+    const meanY = (Number.parseFloat(aMarker.style.top) + Number.parseFloat(bMarker.style.top)) / 2;
+    const stageEl = document.querySelector<HTMLElement>('[data-map-stage]')!;
+    expect(meanX).toBeCloseTo(stageEl.clientWidth / 2, 0);
+    expect(meanY).toBeCloseTo(stageEl.clientHeight / 2, 0);
   });
 
   it('skips a cluster member with no card in the grid', async () => {
@@ -572,6 +587,73 @@ describe('the map popup', () => {
     document.querySelector<HTMLButtonElement>('[data-marker]')!.click();
 
     expect([...document.querySelectorAll('[data-popup-grid] > li')].map((el) => el.id)).toEqual(['photo-a']);
+  });
+
+  it('degrades to a popup-less map when the popup markup is missing, rather than throwing', async () => {
+    renderMarkup();
+    document.querySelector('[data-map-popup]')!.remove();
+    await loadModule();
+    chooseView('map');
+
+    expect(() => document.querySelector<HTMLButtonElement>('[data-marker]')!.click()).not.toThrow();
+    expect(document.querySelectorAll('[data-marker]').length).toBeGreaterThan(0);
+  });
+
+  it('opens on hover', async () => {
+    await mount();
+    chooseView('map');
+
+    document.querySelector<HTMLButtonElement>('[data-marker]')!.dispatchEvent(new Event('pointerenter'));
+
+    expect(document.querySelector<HTMLElement>('[data-map-popup]')!.hidden).toBe(false);
+  });
+
+  it('closes again when the pointer leaves, if it was never clicked', async () => {
+    await mount();
+    chooseView('map');
+
+    const marker = document.querySelector<HTMLButtonElement>('[data-marker]')!;
+    marker.dispatchEvent(new Event('pointerenter'));
+    marker.dispatchEvent(new Event('pointerleave'));
+
+    expect(document.querySelector<HTMLElement>('[data-map-popup]')!.hidden).toBe(true);
+  });
+
+  it('stays open when the pointer leaves after a click froze it', async () => {
+    await mount();
+    chooseView('map');
+
+    const marker = document.querySelector<HTMLButtonElement>('[data-marker]')!;
+    marker.dispatchEvent(new Event('pointerenter'));
+    marker.click();
+    marker.dispatchEvent(new Event('pointerleave'));
+
+    expect(document.querySelector<HTMLElement>('[data-map-popup]')!.hidden).toBe(false);
+  });
+
+  it('closes on Escape even after a click froze it', async () => {
+    await mount();
+    chooseView('map');
+
+    const marker = document.querySelector<HTMLButtonElement>('[data-marker]')!;
+    marker.click();
+    marker.dispatchEvent(new Event('pointerleave'));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+
+    expect(document.querySelector<HTMLElement>('[data-map-popup]')!.hidden).toBe(true);
+  });
+
+  it('closes and empties a popup left open across a filter change', async () => {
+    await mount();
+    chooseView('map');
+
+    document.querySelector<HTMLButtonElement>('[data-marker]')!.click();
+    expect(document.querySelector<HTMLElement>('[data-map-popup]')!.hidden).toBe(false);
+
+    toggleTier('S');
+
+    expect(document.querySelector<HTMLElement>('[data-map-popup]')!.hidden).toBe(true);
+    expect(document.querySelectorAll('[data-popup-grid] > li')).toHaveLength(0);
   });
 });
 

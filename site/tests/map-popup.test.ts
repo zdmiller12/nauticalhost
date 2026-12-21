@@ -3,9 +3,9 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { createMapPopup, type MapPopup } from '../src/scripts/map-popup';
 import type { Cluster } from '../src/lib/map-clusters';
 
-const selection = (slugs: string[], splittable: boolean) => ({
-  anchor: { x: 100, y: 120 },
-  cluster: { center: { x: 0, y: 0 }, slugs, splittable } satisfies Cluster,
+const selection = (slugs: string[], splittable: boolean, anchor = { x: 100, y: 120 }) => ({
+  anchor,
+  cluster: { center: { x: 0, y: 0 }, slugs, splittable, zoom: 10 } satisfies Cluster,
 });
 
 let popup: MapPopup | null = null;
@@ -154,5 +154,45 @@ describe('createMapPopup', () => {
     map.destroy();
     popup = null;
     expect(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))).not.toThrow();
+  });
+
+  it('starts unfrozen', () => {
+    const map = mount();
+    expect(map.isFrozen()).toBe(false);
+  });
+
+  it('freezes on request and unfreezes on close', () => {
+    const map = mount();
+    map.show(selection(['a'], false), 'anywhere');
+    map.freeze();
+    expect(map.isFrozen()).toBe(true);
+    map.close();
+    expect(map.isFrozen()).toBe(false);
+  });
+
+  it('unfreezes again on the next show(), since a new pin starts unfrozen', () => {
+    const map = mount();
+    map.show(selection(['a'], false), 'first');
+    map.freeze();
+    map.show(selection(['b'], false), 'second');
+    expect(map.isFrozen()).toBe(false);
+  });
+
+  it('repositions in place for the same cluster instead of releasing and re-adopting', () => {
+    const map = mount();
+    map.show(selection(['a', 'b'], false, { x: 10, y: 10 }), 'anywhere');
+    map.show(selection(['b', 'a'], false, { x: 50, y: 60 }), 'anywhere');
+    expect(released).toBe(1);
+    expect(adopted).toEqual([['a', 'b']]);
+    expect(el('[data-map-popup]').style.left).toBe('50px');
+    expect(el('[data-map-popup]').style.top).toBe('60px');
+  });
+
+  it('does not reposition in place when the popup is not currently open', () => {
+    const map = mount();
+    map.show(selection(['a'], false), 'first');
+    map.close();
+    map.show(selection(['a'], false), 'second');
+    expect(released).toBe(3);
   });
 });

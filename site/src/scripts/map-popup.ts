@@ -18,6 +18,9 @@ export interface MapPopupOptions {
 export interface MapPopup {
   close(): void;
   destroy(): void;
+  /** Marks the open popup frozen, so a pointer leaving its marker won't close it. */
+  freeze(): void;
+  isFrozen(): boolean;
   show(selection: MarkerSelection, label: string): void;
 }
 
@@ -45,14 +48,31 @@ export function createMapPopup(root: HTMLElement, options: MapPopupOptions): Map
   const { signal } = listeners;
 
   let cluster: Cluster | null = null;
+  let frozen = false;
+
+  // Order-independent: a cluster's own slug order need not match between the
+  // currently-shown cluster and the one a new hover/click just reported.
+  const sameSlugs = (a: string[], b: string[]): boolean =>
+    a.length === b.length && new Set(a).size === new Set([...a, ...b]).size;
 
   const close = (): void => {
     options.release();
     cluster = null;
+    frozen = false;
     popupEl.hidden = true;
   };
 
   const show = (selection: MarkerSelection, label: string): void => {
+    // Hovering across markers of the same cluster (a pin and its own fanned
+    // leaf, or redundant pointerenter/leave pairs) would otherwise release
+    // and re-adopt the same cards on every call. Reposition in place instead.
+    if (!popupEl.hidden && cluster && sameSlugs(cluster.slugs, selection.cluster.slugs)) {
+      cluster = selection.cluster;
+      popupEl.style.left = `${selection.anchor.x}px`;
+      popupEl.style.top = `${selection.anchor.y}px`;
+      return;
+    }
+
     close();
     cluster = selection.cluster;
 
@@ -91,6 +111,10 @@ export function createMapPopup(root: HTMLElement, options: MapPopupOptions): Map
   return {
     close,
     destroy: () => listeners.abort(),
+    freeze: () => {
+      frozen = true;
+    },
+    isFrozen: () => frozen,
     show,
   };
 }

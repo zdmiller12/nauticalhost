@@ -90,24 +90,52 @@ if (dataEl && gridEl && selectEl && fromEl && toEl && countEl && sortLabelEl && 
   };
 
   let controller: CompendiumMapController | null = null;
-  let popup: MapPopup;
+  let popup: MapPopup | null = null;
+
+  // Hovering opens a popup unfrozen; leaving it closes it again unless a
+  // click has since frozen it open. Clicking shows it (identical to a hover)
+  // and then freezes it, so it survives the pointer leaving.
+  const onHover = (selection: MarkerSelection | null): void => {
+    if (selection) {
+      popup?.show(selection, labelFor(selection.cluster));
+      return;
+    }
+    if (!popup?.isFrozen()) popup?.close();
+  };
+
+  const onSelect = (selection: MarkerSelection | null): void => {
+    if (!selection) {
+      popup?.close();
+      return;
+    }
+    popup?.show(selection, labelFor(selection.cluster));
+    popup?.freeze();
+  };
 
   // Built the first time Map view is entered, so a visitor who never opens
   // the map never fetches a tile. `mapEl` ships as one atomic figure
   // (CompendiumMap.astro) together with its stage and popup markup, so once
-  // the top-level guard above has found `mapEl`, both controllers below are
+  // the top-level guard above has found `mapEl`, the map controller below is
   // real.
   const map = (): CompendiumMapController => {
     if (controller) return controller;
     controller = initCompendiumMap(mapEl, {
-      onSelect: (selection) => (selection ? popup.show(selection, labelFor(selection.cluster)) : popup.close()),
+      onHover,
+      // A place card anchored to a marker is meaningless once the map moves,
+      // so every actual stage render (pan, zoom, fan, update) closes it
+      // rather than teaching it to track its marker. Hovering triggers no
+      // render, so the popup a hover just opened survives.
+      onRedraw: () => popup?.close(),
+      onSelect,
     });
-    // Asserts CompendiumMap.astro ships every popup child element atomically
-    // with the figure — owned by that component, not checked here. This is
-    // the weakest assertion in this file: a future edit that drops one popup
-    // child would surface only as an uncaught TypeError on the first marker
-    // click, since this site has no client-side error reporting.
-    popup = createMapPopup(mapEl, { adopt, onOpenCluster: (cluster) => map().open(cluster), release })!;
+    // CompendiumMap.astro is expected to ship every popup child element
+    // atomically with the figure, but unlike `controller` above this isn't
+    // guaranteed by code already run in this function, so it gets a real
+    // check rather than an assertion: a future edit that drops one popup
+    // child degrades to a map with no popup, not an uncaught TypeError.
+    const created = createMapPopup(mapEl, { adopt, onOpenCluster: (cluster) => map().open(cluster), release });
+    if (!created) return controller!;
+    popup = created;
     // `controller` was just assigned unconditionally above, so this `!` is a
     // narrowing artefact (TypeScript can't see through the reassignment),
     // not a skipped check.
@@ -118,6 +146,12 @@ if (dataEl && gridEl && selectEl && fromEl && toEl && countEl && sortLabelEl && 
   // sort order is a property of the whole collection, and the map popup
   // borrows these same nodes.
   const apply = (state: BrowseState): void => {
+    // A sort, filter or view change leaves the grid under the popup
+    // reshuffled or re-filtered, so an open popup's own mini-grid, label and
+    // split button would go stale (or empty) if it stayed open across this.
+    // Guarded: `popup` is null until Map view has been entered once.
+    popup?.close();
+
     const matching = filterPhotos(photos, state.filter);
     const visible = new Set(matching.map((photo) => photo.slug));
     restoreGrid(state, visible);

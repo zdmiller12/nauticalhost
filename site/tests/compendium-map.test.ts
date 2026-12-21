@@ -16,6 +16,8 @@ const photo = (slug: string, latitude: number | null, longitude: number | null, 
 
 let controller: CompendiumMapController | null = null;
 let selections: (MarkerSelection | null)[] = [];
+let hovers: (MarkerSelection | null)[] = [];
+let redraws = 0;
 
 function mount(): CompendiumMapController {
   document.body.innerHTML = `
@@ -42,7 +44,13 @@ function mount(): CompendiumMapController {
   Object.defineProperty(stageEl, 'clientWidth', { configurable: true, value: STAGE.width });
   Object.defineProperty(stageEl, 'clientHeight', { configurable: true, value: STAGE.height });
   selections = [];
+  hovers = [];
+  redraws = 0;
   controller = initCompendiumMap(document.querySelector<HTMLElement>('[data-compendium-map]')!, {
+    onHover: (selection) => hovers.push(selection),
+    onRedraw: () => {
+      redraws += 1;
+    },
     onSelect: (selection) => selections.push(selection),
   });
   return controller!;
@@ -58,7 +66,7 @@ afterEach(() => {
 describe('initCompendiumMap', () => {
   it('returns null when the markup is incomplete', () => {
     document.body.innerHTML = '<figure data-compendium-map></figure>';
-    expect(initCompendiumMap(document.querySelector<HTMLElement>('[data-compendium-map]')!, { onSelect: () => {} })).toBeNull();
+    expect(initCompendiumMap(document.querySelector<HTMLElement>('[data-compendium-map]')!, { onHover: () => {}, onRedraw: () => {}, onSelect: () => {} })).toBeNull();
   });
 
   it('returns null when the stage is present but its controls are not', () => {
@@ -80,7 +88,7 @@ describe('initCompendiumMap', () => {
       </figure>
     `;
     expect(
-      initCompendiumMap(document.querySelector<HTMLElement>('[data-compendium-map]')!, { onSelect: () => {} })
+      initCompendiumMap(document.querySelector<HTMLElement>('[data-compendium-map]')!, { onHover: () => {}, onRedraw: () => {}, onSelect: () => {} })
     ).toBeNull();
   });
 
@@ -119,26 +127,6 @@ describe('initCompendiumMap', () => {
     expect(markers()[0].style.left).toBe(before);
   });
 
-  it('zooms toward a splittable cluster when it is opened', () => {
-    const map = mount();
-    // A third, distant photo ('c') is essential here, not incidental: with
-    // only two photos, fitBounds always zooms in until they roughly fill the
-    // viewport (or hits the privacy ceiling), and either way they land more
-    // than CLUSTER_RADIUS apart -- a 2-photo set can never open already
-    // merged. The distant photo holds the overall fit zoom down so 'a' and
-    // 'b' (0.6 degrees apart) start merged, then separate on the first zoom
-    // step `open` takes, which is the behavior under test.
-    map.update(
-      [photo('a', 37.16, -80.45), photo('b', 37.16, -79.85), photo('c', 37.16, -90.29375)],
-      'date'
-    );
-    const bubble = markers().find((marker) => marker.textContent?.includes('2'));
-    expect(bubble).toBeDefined();
-    map.open({ center: { x: 0, y: 0 }, slugs: ['a', 'b'], splittable: true });
-    // Separating them is the whole point: the bubble becomes two pins.
-    expect(markers().length).toBeGreaterThan(2);
-  });
-
   it('centers a splittable cluster\'s own members on the stage after opening', () => {
     const map = mount();
     // 'c' is distant so fitBounds frames below MAX_ZOOM and the 'a'/'b' pair
@@ -170,7 +158,7 @@ describe('initCompendiumMap', () => {
     const map = mount();
     const stacked = [photo('a', 37.16, -80.45), photo('b', 37.16, -80.45), photo('c', 37.16, -80.45)];
     map.update(stacked, 'date');
-    map.open({ center: { x: 0, y: 0 }, slugs: ['a', 'b', 'c'], splittable: false });
+    map.open({ center: { x: 0, y: 0 }, slugs: ['a', 'b', 'c'], splittable: false, zoom: 10 });
     const leaves = [...document.querySelectorAll('[data-marker-leaf]')];
     expect(leaves).toHaveLength(3);
   });
@@ -178,7 +166,7 @@ describe('initCompendiumMap', () => {
   it('reports a single photo when a fanned leaf is clicked', () => {
     const map = mount();
     map.update([photo('a', 37.16, -80.45), photo('b', 37.16, -80.45)], 'date');
-    map.open({ center: { x: 0, y: 0 }, slugs: ['a', 'b'], splittable: false });
+    map.open({ center: { x: 0, y: 0 }, slugs: ['a', 'b'], splittable: false, zoom: 10 });
     document.querySelector<HTMLButtonElement>('[data-marker-leaf]')!.click();
     expect(selections.at(-1)?.cluster.slugs).toHaveLength(1);
   });
@@ -186,7 +174,7 @@ describe('initCompendiumMap', () => {
   it('clears the fan when the filtered set changes', () => {
     const map = mount();
     map.update([photo('a', 37.16, -80.45), photo('b', 37.16, -80.45)], 'date');
-    map.open({ center: { x: 0, y: 0 }, slugs: ['a', 'b'], splittable: false });
+    map.open({ center: { x: 0, y: 0 }, slugs: ['a', 'b'], splittable: false, zoom: 10 });
     expect(document.querySelectorAll('[data-marker-leaf]').length).toBeGreaterThan(0);
     map.update([photo('a', 37.16, -80.45)], 'date');
     expect(document.querySelectorAll('[data-marker-leaf]')).toHaveLength(0);
@@ -253,5 +241,72 @@ describe('initCompendiumMap', () => {
     map.destroy();
     controller = null;
     expect(() => window.dispatchEvent(new Event('resize'))).not.toThrow();
+  });
+
+  it('reports hover enter and leave for a marker', () => {
+    const map = mount();
+    map.update([photo('a', 37.16, -80.45)], 'date');
+    const marker = markers()[0];
+    marker.dispatchEvent(new Event('pointerenter'));
+    expect(hovers).toHaveLength(1);
+    expect(hovers[0]?.cluster.slugs).toEqual(['a']);
+    marker.dispatchEvent(new Event('pointerleave'));
+    expect(hovers.at(-1)).toBeNull();
+  });
+
+  it('reports hover enter and leave for a fanned leaf', () => {
+    const map = mount();
+    map.update([photo('a', 37.16, -80.45), photo('b', 37.16, -80.45)], 'date');
+    map.open({ center: { x: 0, y: 0 }, slugs: ['a', 'b'], splittable: false, zoom: 10 });
+    const leaf = document.querySelector<HTMLButtonElement>('[data-marker-leaf]')!;
+    leaf.dispatchEvent(new Event('pointerenter'));
+    expect(hovers.at(-1)?.cluster.slugs).toHaveLength(1);
+    leaf.dispatchEvent(new Event('pointerleave'));
+    expect(hovers.at(-1)).toBeNull();
+  });
+
+  it('calls onRedraw after every actual stage render', () => {
+    const map = mount();
+    // Two distant photos, so fitBounds leaves room below MAX_ZOOM and the
+    // zoom-in button below isn't disabled.
+    map.update([photo('a', 37.16, -80.45), photo('b', 40.71, -74.0)], 'date');
+    expect(redraws).toBeGreaterThan(0);
+    const before = redraws;
+    document.querySelector<HTMLButtonElement>('[data-map-action="zoom-in"]')!.click();
+    expect(redraws).toBeGreaterThan(before);
+  });
+
+  it('pans correctly when a cluster captured at one zoom is opened after the map has moved to another zoom', () => {
+    const map = mount();
+    // Same fixture as the "centers a splittable cluster..." test: 'c' is
+    // distant so fitBounds frames below MAX_ZOOM and the 'a'/'b' pair stays
+    // splittable rather than hitting the privacy ceiling.
+    map.update(
+      [photo('a', 37.16, -80.45), photo('b', 37.16, -79.85), photo('c', 37.16, -90.29375)],
+      'date'
+    );
+    const bubble = markers().find((marker) => marker.dataset.markerSlugs === 'a,b' || marker.dataset.markerSlugs === 'b,a');
+    expect(bubble).toBeDefined();
+    bubble!.click();
+    const cluster = selections.at(-1)!.cluster;
+    expect(cluster.splittable).toBe(true);
+
+    // The map moves to a different zoom than the one `cluster.center` was
+    // projected at, before anyone acts on the held cluster -- the exact
+    // situation `map-popup.ts` creates by holding a cluster open across a
+    // zoom change. Opening the stale cluster must still rescale from the
+    // zoom it carries, not from the stage's now-different current zoom.
+    document.querySelector<HTMLButtonElement>('[data-map-action="zoom-out"]')!.click();
+
+    map.open(cluster);
+
+    const aMarker = markers().find((marker) => marker.dataset.markerSlugs === 'a')!;
+    const bMarker = markers().find((marker) => marker.dataset.markerSlugs === 'b')!;
+    expect(aMarker).toBeDefined();
+    expect(bMarker).toBeDefined();
+    const meanX = (Number.parseFloat(aMarker.style.left) + Number.parseFloat(bMarker.style.left)) / 2;
+    const meanY = (Number.parseFloat(aMarker.style.top) + Number.parseFloat(bMarker.style.top)) / 2;
+    expect(meanX).toBeCloseTo(STAGE.width / 2, 0);
+    expect(meanY).toBeCloseTo(STAGE.height / 2, 0);
   });
 });

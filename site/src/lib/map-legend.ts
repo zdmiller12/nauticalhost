@@ -48,6 +48,7 @@ const span = (photos: PhotoSummary[]): { from: string; to: string } => {
  * photo in it is older or newer than another, so putting any of them at an end
  * of the ramp would be a coin flip rendered as fact.
  */
+// Exported solely as a deliberately tested seam (see tests/map-legend.test.ts); nothing in src/ imports it.
 export function dateFraction(datetime: string, from: string, to: string): number {
   const start = Date.parse(from);
   const end = Date.parse(to);

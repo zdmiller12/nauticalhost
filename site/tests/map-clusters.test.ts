@@ -61,4 +61,9 @@ describe('clusterPoints', () => {
   it('exposes the grouping radius it used', () => {
     expect(CLUSTER_RADIUS).toBe(44);
   });
+
+  it('carries the zoom its center was projected at onto every cluster', () => {
+    const clusters = clusterPoints([at(37.16, -80.45, 'a'), at(40.71, -74.0, 'b')], 11);
+    expect(clusters.map((cluster) => cluster.zoom)).toEqual([11, 11]);
+  });
 });

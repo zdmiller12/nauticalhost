@@ -1,7 +1,6 @@
 // Draws the Compendium map's markers, clusters, spiderfy and legend. Pure
 // rendering over the pan/zoom engine (`./map-stage`): this module owns
-// `[data-map-markers]` and `[data-map-legend]`, nothing else. A later task
-// owns the popup (`[data-map-popup]`) and the page wiring.
+// `[data-map-markers]` and `[data-map-legend]`, nothing else.
 
 import { CLUSTER_RADIUS, clusterPoints, type Cluster } from '../lib/map-clusters';
 import { colorForDate, colorsBySlug, legendFor } from '../lib/map-legend';
@@ -30,6 +29,10 @@ export interface MarkerSelection {
 }
 
 export interface CompendiumMapOptions {
+  /** A marker gained or lost the pointer; `null` on leave. */
+  onHover: (selection: MarkerSelection | null) => void;
+  /** Fires at the end of every actual stage render (pan, zoom, fan, update). */
+  onRedraw: () => void;
   /** A marker was clicked, or `null` when a click landed on the map itself. */
   onSelect: (selection: MarkerSelection | null) => void;
 }
@@ -104,6 +107,9 @@ export function initCompendiumMap(root: HTMLElement, options: CompendiumMapOptio
     options.onSelect({ anchor, cluster });
   };
 
+  const emitHoverEnter = (anchor: Point, cluster: Cluster): void => options.onHover({ anchor, cluster });
+  const emitHoverLeave = (): void => options.onHover(null);
+
   const appendMarker = (mapStage: MapStage, cluster: Cluster): void => {
     const anchor = mapStage.toStage(cluster.center);
     const button = document.createElement('button');
@@ -128,6 +134,8 @@ export function initCompendiumMap(root: HTMLElement, options: CompendiumMapOptio
     }
 
     button.addEventListener('click', (event) => emitSelection(anchor, cluster, event), { signal });
+    button.addEventListener('pointerenter', () => emitHoverEnter(anchor, cluster), { signal });
+    button.addEventListener('pointerleave', emitHoverLeave, { signal });
     markersEl.append(button);
   };
 
@@ -162,10 +170,11 @@ export function initCompendiumMap(root: HTMLElement, options: CompendiumMapOptio
       leaf.style.width = `${LEAF_SIZE}px`;
       leaf.style.height = `${LEAF_SIZE}px`;
       leaf.style.background = colors.get(slug)!;
-      const leafCluster: Cluster = { center: cluster.center, slugs: [slug], splittable: false };
-      leaf.addEventListener('click', (event) => emitSelection({ x: leafX, y: leafY }, leafCluster, event), {
-        signal,
-      });
+      const leafCluster: Cluster = { center: cluster.center, slugs: [slug], splittable: false, zoom: cluster.zoom };
+      const leafAnchor = { x: leafX, y: leafY };
+      leaf.addEventListener('click', (event) => emitSelection(leafAnchor, leafCluster, event), { signal });
+      leaf.addEventListener('pointerenter', () => emitHoverEnter(leafAnchor, leafCluster), { signal });
+      leaf.addEventListener('pointerleave', emitHoverLeave, { signal });
       markersEl.append(leaf);
     });
   };
@@ -180,6 +189,7 @@ export function initCompendiumMap(root: HTMLElement, options: CompendiumMapOptio
         appendMarker(mapStage, cluster);
       }
     }
+    options.onRedraw();
   };
 
   const stage: MapStage | null = createMapStage(root, {
@@ -241,12 +251,13 @@ export function initCompendiumMap(root: HTMLElement, options: CompendiumMapOptio
     open: (cluster) => {
       if (cluster.splittable) {
         fanned = null;
-        const nextZoom = stage.zoom() + 1;
-        // cluster.center is world pixels at the CURRENT zoom, and world pixels
-        // are zoom-dependent: the same place sits at twice the coordinates one
-        // zoom in. Rescale before handing it over, or the map zooms in on a
-        // different part of the planet.
-        stage.moveTo(rescale(cluster.center, stage.zoom(), nextZoom, { x: 0, y: 0 }), nextZoom);
+        const nextZoom = cluster.zoom + 1;
+        // cluster.center is world pixels at cluster.zoom, not necessarily the
+        // map's current zoom: a cluster captured by a hover or click can be
+        // held (by the popup) across a pan, zoom, or filter change before
+        // `open` is ever called. Rescale from the zoom it was actually
+        // projected at, or the map zooms in on a different part of the planet.
+        stage.moveTo(rescale(cluster.center, cluster.zoom, nextZoom, { x: 0, y: 0 }), nextZoom);
       } else {
         fanned = [...cluster.slugs];
         stage.render();

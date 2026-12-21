@@ -22,6 +22,14 @@ export interface Cluster {
   slugs: string[];
   /** Whether zooming toward `center` can still break this cluster apart. */
   splittable: boolean;
+  /**
+   * The zoom its `center` was projected at — `center` is meaningless without
+   * it. World pixels are zoom-dependent, so a consumer that holds a `Cluster`
+   * across a zoom change (the map popup does, for its whole open lifetime)
+   * must rescale `center` from this zoom, never from whatever zoom the map
+   * happens to be at when it finally acts on it.
+   */
+  zoom: number;
 }
 
 /**
@@ -63,5 +71,6 @@ export function clusterPoints(points: ClusterPoint[], zoom: number): Cluster[] {
     center: { x: group.sum.x / group.slugs.length, y: group.sum.y / group.slugs.length },
     slugs: group.slugs,
     splittable: group.coordinates.size >= 2 && zoom < MAX_ZOOM,
+    zoom,
   }));
 }
