@@ -20,7 +20,10 @@ const groupLabelClass = 'text-xs font-semibold uppercase tracking-wider text-ink
        so collapsing costs no information. -->
   <details>
     <summary class="cursor-pointer font-semibold text-ink">
-      Browse &middot; <span data-summary-view>{VIEW_LABELS.thumbnails}</span> &middot; <span data-summary-sort>{SORT_LABELS.date}</span> &middot; <p id="browse-count" aria-live="polite">{total} of {total} photos</p>
+      <!-- A span, not a p: `summary` takes phrasing content, so a block-level
+           child here is invalid HTML even though it renders. The id and the
+           aria-live region are what the client and its tests rely on. -->
+      Browse &middot; <span data-summary-view>{VIEW_LABELS.thumbnails}</span> &middot; <span data-summary-sort>{SORT_LABELS.date}</span> &middot; <span id="browse-count" aria-live="polite">{total} of {total} photos</span>
     </summary>
 
     <div class="mt-3 space-y-3">
