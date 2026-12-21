@@ -229,7 +229,12 @@ export function createMapStage(root: HTMLElement, options: MapStageOptions): Map
             captured.add(event.pointerId);
           }
         }
-        panBy(point.x - previous.x, point.y - previous.y);
+        // A press that hasn't yet crossed the drag threshold stays an
+        // ordinary click: panning here would re-render, which rebuilds every
+        // marker element and destroys the one the pointer landed on.
+        if (captured.has(event.pointerId)) {
+          panBy(point.x - previous.x, point.y - previous.y);
+        }
       }
     },
     { signal }

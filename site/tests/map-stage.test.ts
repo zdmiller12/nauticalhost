@@ -92,14 +92,16 @@ describe('pointer capture', () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
-  it('does not capture movement below the drag threshold, and still pans', () => {
+  it('does not capture or pan movement below the drag threshold', () => {
     const map = mount();
     const before = map.center();
+    const rendersBefore = renders;
     const spy = vi.spyOn(stageEl(), 'setPointerCapture');
     pointer('pointerdown', 1, 100, 100);
     pointer('pointermove', 1, 102, 100);
     expect(spy).not.toHaveBeenCalled();
-    expect(map.center().x).not.toBe(before.x);
+    expect(map.center()).toEqual(before);
+    expect(renders).toBe(rendersBefore);
   });
 
   it('captures once movement crosses the drag threshold, and not again on further moves', () => {
@@ -115,6 +117,21 @@ describe('pointer capture', () => {
     pointer('pointerup', 1, 130, 100);
   });
 
+  it('pans once movement crosses the threshold, and keeps panning on later small moves', () => {
+    const map = mount();
+    const before = map.center();
+    pointer('pointerdown', 1, 100, 100);
+    pointer('pointermove', 1, 110, 100);
+    const afterCross = map.center();
+    expect(afterCross.x).not.toBe(before.x);
+
+    // A later move smaller than the threshold still pans: the gesture is
+    // already a drag, so there is no re-arming of the threshold mid-gesture.
+    pointer('pointermove', 1, 111, 100);
+    expect(map.center().x).not.toBe(afterCross.x);
+    pointer('pointerup', 1, 111, 100);
+  });
+
   it('releases the captured pointer id, so the next gesture starts uncaptured', () => {
     mount();
     const spy = vi.spyOn(stageEl(), 'setPointerCapture');
@@ -126,5 +143,19 @@ describe('pointer capture', () => {
     pointer('pointerdown', 1, 200, 200);
     pointer('pointermove', 1, 210, 200);
     expect(spy).toHaveBeenCalledTimes(2);
+  });
+
+  it('starts a fresh gesture uncaptured after release, so a small move does not pan', () => {
+    const map = mount();
+    pointer('pointerdown', 1, 100, 100);
+    pointer('pointermove', 1, 110, 100);
+    pointer('pointerup', 1, 110, 100);
+
+    const before = map.center();
+    const spy = vi.spyOn(stageEl(), 'setPointerCapture');
+    pointer('pointerdown', 1, 200, 200);
+    pointer('pointermove', 1, 202, 200);
+    expect(spy).not.toHaveBeenCalled();
+    expect(map.center()).toEqual(before);
   });
 });
