@@ -1,6 +1,9 @@
 import { compendiumHref, photoCardId, photoHref } from '../lib/compendium-routes';
-import { DEFAULT_VIEW, filterPhotos, parseBrowseState, type BrowseState } from '../lib/photo-browse';
-import { parseSortKey, sortPhotos, type PhotoSummary, type Tier } from '../lib/photo-sort';
+import { formatLocation } from '../lib/photo-display';
+import { filterPhotos, parseBrowseState, parseViewKey, type BrowsePhoto, type BrowseState } from '../lib/photo-browse';
+import { parseSortKey, sortPhotos, type Tier } from '../lib/photo-sort';
+import { initCompendiumMap, type CompendiumMapController, type MarkerSelection } from './compendium-map';
+import { createMapPopup, type MapPopup } from './map-popup';
 
 const dataEl = document.getElementById('photo-data');
 const gridEl = document.getElementById('photo-grid');
@@ -8,10 +11,15 @@ const selectEl = document.getElementById('sort-select') as HTMLSelectElement | n
 const fromEl = document.getElementById('filter-from') as HTMLInputElement | null;
 const toEl = document.getElementById('filter-to') as HTMLInputElement | null;
 const countEl = document.getElementById('browse-count');
+const sortLabelEl = document.querySelector<HTMLElement>('[data-sort-label]');
+const mapEl = document.querySelector<HTMLElement>('[data-compendium-map]');
+const unlocatedEl = document.getElementById('browse-unlocated');
+const viewInputs = Array.from(document.querySelectorAll<HTMLInputElement>('[data-view-option]'));
 
-if (dataEl && gridEl && selectEl && fromEl && toEl && countEl) {
-  const photos: PhotoSummary[] = JSON.parse(dataEl.textContent || '[]');
+if (dataEl && gridEl && selectEl && fromEl && toEl && countEl && sortLabelEl && mapEl && unlocatedEl && viewInputs.length > 0) {
+  const photos: BrowsePhoto[] = JSON.parse(dataEl.textContent || '[]');
   const tierBoxes = Array.from(document.querySelectorAll<HTMLInputElement>('[data-tier-filter]'));
+  const photosBySlug = new Map(photos.map((photo) => [photo.slug, photo]));
 
   /** The state the controls currently describe. */
   const readControls = (): BrowseState => ({
@@ -21,9 +29,7 @@ if (dataEl && gridEl && selectEl && fromEl && toEl && countEl) {
       to: toEl.value || null,
     },
     sort: parseSortKey(selectEl.value),
-    // No View toggle is rendered yet, so thumbnails is genuinely the current
-    // view. Task 10 replaces this with a read of the toggle's radios.
-    view: DEFAULT_VIEW,
+    view: parseViewKey(viewInputs.find((input) => input.checked)?.value),
   });
 
   const writeControls = (state: BrowseState): void => {
@@ -32,25 +38,92 @@ if (dataEl && gridEl && selectEl && fromEl && toEl && countEl) {
     toEl.value = state.filter.to ?? '';
     const chosen = new Set<string>(state.filter.tiers);
     for (const box of tierBoxes) box.checked = chosen.has(box.value);
+    for (const input of viewInputs) input.checked = input.value === state.view;
   };
 
-  // Filtered-out cards stay in the grid and are hidden rather than removed: the
-  // sort order is a property of the whole collection, and cycle 2's map popup
-  // borrows these same nodes.
-  const apply = (state: BrowseState): void => {
-    const matching = filterPhotos(photos, state.filter);
-    const visible = new Set(matching.map((photo) => photo.slug));
+  // Returns every card to the grid in sort order, with the filtered-out ones
+  // hidden. This is the whole of what releasing a borrowed card requires:
+  // borrowing changes which DOM node sits where, not which photos match, so
+  // the count, the URL and the map's framing all stay as they are.
+  const restoreGrid = (state: BrowseState, visible: Set<string>): void => {
     for (const photo of sortPhotos(photos, state.sort)) {
       const card = document.getElementById(photoCardId(photo.slug));
       if (!card) continue;
       card.hidden = !visible.has(photo.slug);
       gridEl.appendChild(card);
     }
+  };
+
+  // The popup shows the real PhotoCard nodes rather than a second card
+  // implementation, so they are moved out of the grid and must come back.
+  const adopt = (slugs: string[], into: HTMLElement): void => {
+    for (const slug of slugs) {
+      const card = document.getElementById(photoCardId(slug));
+      if (card) into.appendChild(card);
+    }
+  };
+
+  // Release restores the grid ONLY: it must not run apply's view/map
+  // handling. The popup's close() -- and so this -- runs on every open, so if
+  // this called the full apply() every popup open would re-frame the map
+  // through fitBounds/moveTo, instantly undoing whatever pan or zoom the
+  // popup's own "zoom in to separate" button had just triggered.
+  const release = (): void => {
+    const state = readControls();
+    const visible = new Set(filterPhotos(photos, state.filter).map((photo) => photo.slug));
+    restoreGrid(state, visible);
+  };
+
+  // A cluster's members are always drawn from located photos (compendium-map
+  // filters to those before clustering), so this coordinate pair is never
+  // null. Going through formatLocation keeps the popup's place name
+  // identical to the rest of the site, rather than a second formatting of
+  // the same rounded coordinates.
+  const labelFor = (cluster: MarkerSelection['cluster']): string => {
+    const photo = photosBySlug.get(cluster.slugs[0])!;
+    return formatLocation(photo.latitude, photo.longitude)!.label;
+  };
+
+  let controller: CompendiumMapController | null = null;
+  let popup: MapPopup;
+
+  // Built the first time Map view is entered, so a visitor who never opens
+  // the map never fetches a tile. `mapEl` ships as one atomic figure
+  // (CompendiumMap.astro) together with its stage and popup markup, so once
+  // the top-level guard above has found `mapEl`, both controllers below are
+  // real.
+  const map = (): CompendiumMapController => {
+    if (controller) return controller;
+    controller = initCompendiumMap(mapEl, {
+      onSelect: (selection) => (selection ? popup.show(selection, labelFor(selection.cluster)) : popup.close()),
+    });
+    popup = createMapPopup(mapEl, { adopt, onOpenCluster: (cluster) => map().open(cluster), release })!;
+    return controller!;
+  };
+
+  // Filtered-out cards stay in the grid and are hidden rather than removed: the
+  // sort order is a property of the whole collection, and the map popup
+  // borrows these same nodes.
+  const apply = (state: BrowseState): void => {
+    const matching = filterPhotos(photos, state.filter);
+    const visible = new Set(matching.map((photo) => photo.slug));
+    restoreGrid(state, visible);
+
     // Carry the browse state into each photo page so its prev/next follows the grid.
     for (const link of gridEl.querySelectorAll<HTMLAnchorElement>('a[data-photo-link]')) {
       link.setAttribute('href', photoHref(link.dataset.photoLink!, state));
     }
     countEl.textContent = `${matching.length} of ${photos.length} photos`;
+
+    gridEl.hidden = state.view === 'map';
+    mapEl.hidden = state.view !== 'map';
+    sortLabelEl.textContent = state.view === 'map' ? 'Color by' : 'Sort by';
+
+    const unlocated = matching.filter((photo) => photo.latitude === null || photo.longitude === null).length;
+    unlocatedEl.hidden = state.view !== 'map' || unlocated === 0;
+    unlocatedEl.textContent = `${unlocated} photo${unlocated === 1 ? ' has' : 's have'} no location`;
+
+    if (state.view === 'map') map().update(matching, state.sort);
   };
 
   // Arriving with a query (e.g. from a photo page's back link): the server
@@ -73,7 +146,7 @@ if (dataEl && gridEl && selectEl && fromEl && toEl && countEl) {
     apply(state);
     window.history.replaceState(null, '', compendiumHref(state));
   };
-  for (const control of [selectEl, fromEl, toEl, ...tierBoxes]) {
+  for (const control of [selectEl, fromEl, toEl, ...tierBoxes, ...viewInputs]) {
     control.addEventListener('change', onChange);
   }
 }

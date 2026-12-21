@@ -1,17 +1,64 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import type { PhotoSummary } from '../src/lib/photo-sort';
+import type { BrowsePhoto } from '../src/lib/photo-browse';
 
-const photos: PhotoSummary[] = [
-  { datetime: '2026-06-01T00:00:00.000Z', slug: 'a', tier: 'S' },
-  { datetime: '2026-06-15T00:00:00.000Z', slug: 'b', tier: 'C' },
-  { datetime: '2026-05-20T00:00:00.000Z', slug: 'c', tier: 'B' },
+const photos: BrowsePhoto[] = [
+  { datetime: '2026-06-01T00:00:00.000Z', slug: 'a', tier: 'S', latitude: 10, longitude: 20 },
+  { datetime: '2026-06-15T00:00:00.000Z', slug: 'b', tier: 'C', latitude: 10, longitude: 20 },
+  { datetime: '2026-05-20T00:00:00.000Z', slug: 'c', tier: 'B', latitude: null, longitude: null },
 ];
+
+// The map figure, matching CompendiumMap.astro's element contract. The
+// stage's clientWidth/clientHeight are stubbed below the way
+// map-stage.test.ts does, since happy-dom reports 0 for both.
+const MAP_MARKUP = `
+  <figure data-compendium-map hidden>
+    <div data-map-stage>
+      <div data-map-tiles></div>
+      <div data-map-markers></div>
+      <div data-map-legend>
+        <ul data-legend-tiers></ul>
+        <div data-legend-dates hidden>
+          <div data-legend-gradient></div>
+          <div data-legend-rug></div>
+          <p><span data-legend-from></span><span data-legend-to></span></p>
+        </div>
+      </div>
+      <div data-map-popup hidden role="dialog">
+        <p data-popup-label></p>
+        <p data-popup-count></p>
+        <button type="button" data-popup-action="close"></button>
+        <button type="button" data-popup-action="split" hidden></button>
+        <ul data-popup-grid></ul>
+      </div>
+    </div>
+    <button type="button" data-map-action="zoom-out"></button>
+    <button type="button" data-map-action="zoom-in"></button>
+    <button type="button" data-map-action="expand" aria-pressed="false"></button>
+  </figure>
+`;
+
+const VIEW_MARKUP = `
+  <fieldset>
+    <label><input type="radio" name="browse-view" data-view-option value="thumbnails" checked /> Thumbnails</label>
+    <label><input type="radio" name="browse-view" data-view-option value="map" /> Map</label>
+  </fieldset>
+  <span data-sort-label>Sort by</span>
+  <p id="browse-unlocated" hidden></p>
+`;
+
+function stubStageSize(): void {
+  const stageEl = document.querySelector('[data-map-stage]');
+  if (!stageEl) return;
+  Object.defineProperty(stageEl, 'clientWidth', { configurable: true, value: 640 });
+  Object.defineProperty(stageEl, 'clientHeight', { configurable: true, value: 400 });
+}
 
 // Server-rendered in the default (date) order.
 function renderMarkup(): void {
   document.body.innerHTML = `
     <script type="application/json" id="photo-data">${JSON.stringify(photos)}</script>
+    ${VIEW_MARKUP}
     <select id="sort-select">
       <option value="date">Date</option>
       <option value="tier">Tier</option>
@@ -31,13 +78,27 @@ function renderMarkup(): void {
       <li id="photo-a"><a data-photo-link="a" href="/compendium/photos/a">a</a></li>
       <li id="photo-c"><a data-photo-link="c" href="/compendium/photos/c">c</a></li>
     </ul>
+    ${MAP_MARKUP}
   `;
+  stubStageSize();
 }
 
 async function loadModule(): Promise<void> {
   vi.resetModules();
   await import('../src/scripts/compendium-client');
 }
+
+async function mount(query = ''): Promise<void> {
+  if (query) window.history.replaceState(null, '', `/compendium${query}`);
+  renderMarkup();
+  await loadModule();
+}
+
+const chooseView = (view: string): void => {
+  const option = document.querySelector<HTMLInputElement>(`[data-view-option][value="${view}"]`)!;
+  option.checked = true;
+  option.dispatchEvent(new Event('change', { bubbles: true }));
+};
 
 const gridOrder = (): (string | null)[] =>
   Array.from(document.getElementById('photo-grid')!.children).map((el) => el.id);
@@ -276,6 +337,7 @@ describe('compendium-client filtering', () => {
   it('skips a sorted photo that has no card in the grid', async () => {
     document.body.innerHTML = `
       <script type="application/json" id="photo-data">${JSON.stringify(photos)}</script>
+      ${VIEW_MARKUP}
       <select id="sort-select">
         <option value="date">Date</option>
         <option value="tier">Tier</option>
@@ -293,10 +355,202 @@ describe('compendium-client filtering', () => {
       <ul id="photo-grid">
         <li id="photo-a"><a data-photo-link="a" href="/compendium/photos/a">a</a></li>
       </ul>
+      ${MAP_MARKUP}
     `;
+    stubStageSize();
     await loadModule();
 
     expect(visibleOrder()).toEqual(['photo-a']);
     expect(count()).toBe('3 of 3 photos');
+  });
+});
+
+describe('view switching', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '';
+    window.history.replaceState(null, '', '/compendium');
+  });
+
+  it('starts on the thumbnails with the map hidden', async () => {
+    await mount();
+    expect(document.querySelector<HTMLElement>('#photo-grid')!.hidden).toBe(false);
+    expect(document.querySelector<HTMLElement>('[data-compendium-map]')!.hidden).toBe(true);
+  });
+
+  it('shows the map and hides the grid when the view changes', async () => {
+    await mount();
+    chooseView('map');
+    expect(document.querySelector<HTMLElement>('#photo-grid')!.hidden).toBe(true);
+    expect(document.querySelector<HTMLElement>('[data-compendium-map]')!.hidden).toBe(false);
+  });
+
+  it('reads the view back out of the sort control’s label', async () => {
+    await mount();
+    chooseView('map');
+    expect(document.querySelector('[data-sort-label]')!.textContent).toBe('Color by');
+    chooseView('thumbnails');
+    expect(document.querySelector('[data-sort-label]')!.textContent).toBe('Sort by');
+  });
+
+  it('carries the view in the URL', async () => {
+    await mount();
+    chooseView('map');
+    expect(window.location.search).toBe('?view=map');
+  });
+
+  it('opens straight into the map when the URL says so', async () => {
+    await mount('?view=map');
+    expect(document.querySelector<HTMLElement>('[data-compendium-map]')!.hidden).toBe(false);
+  });
+
+  it('counts the photos it cannot place, in the map view only', async () => {
+    await mount();
+    const line = document.querySelector<HTMLElement>('#browse-unlocated')!;
+    expect(line.hidden).toBe(true);
+    chooseView('map');
+    expect(line.hidden).toBe(false);
+    expect(line.textContent).toMatch(/1 photo has no location/);
+  });
+
+  it('says nothing when every visible photo has a location', async () => {
+    await mount('?tiers=S');
+    chooseView('map');
+    expect(document.querySelector<HTMLElement>('#browse-unlocated')!.hidden).toBe(true);
+  });
+
+  it('pluralizes the unlocated count when more than one photo has no location', async () => {
+    const unlocatedPhotos: BrowsePhoto[] = [
+      { datetime: '2026-06-01T00:00:00.000Z', slug: 'x', tier: 'S', latitude: null, longitude: null },
+      { datetime: '2026-06-02T00:00:00.000Z', slug: 'y', tier: 'A', latitude: null, longitude: null },
+    ];
+    document.body.innerHTML = `
+      <script type="application/json" id="photo-data">${JSON.stringify(unlocatedPhotos)}</script>
+      ${VIEW_MARKUP}
+      <select id="sort-select"><option value="date">Date</option><option value="tier">Tier</option></select>
+      <input type="checkbox" data-tier-filter value="S" checked />
+      <input type="checkbox" data-tier-filter value="A" checked />
+      <input type="checkbox" data-tier-filter value="B" checked />
+      <input type="checkbox" data-tier-filter value="C" checked />
+      <input type="checkbox" data-tier-filter value="D" checked />
+      <input type="checkbox" data-tier-filter value="E" checked />
+      <input type="checkbox" data-tier-filter value="F" checked />
+      <input type="date" id="filter-from" />
+      <input type="date" id="filter-to" />
+      <p id="browse-count"></p>
+      <ul id="photo-grid">
+        <li id="photo-x"><a data-photo-link="x" href="/compendium/photos/x">x</a></li>
+        <li id="photo-y"><a data-photo-link="y" href="/compendium/photos/y">y</a></li>
+      </ul>
+      ${MAP_MARKUP}
+    `;
+    stubStageSize();
+    await loadModule();
+
+    chooseView('map');
+    const line = document.querySelector<HTMLElement>('#browse-unlocated')!;
+    expect(line.hidden).toBe(false);
+    expect(line.textContent).toBe('2 photos have no location');
+  });
+
+  it('does nothing when the sort label element is missing', async () => {
+    renderMarkup();
+    document.querySelector('[data-sort-label]')!.remove();
+    await expect(loadModule()).resolves.toBeUndefined();
+  });
+
+  it('does nothing when the map element is missing', async () => {
+    renderMarkup();
+    document.querySelector('[data-compendium-map]')!.remove();
+    await expect(loadModule()).resolves.toBeUndefined();
+  });
+
+  it('does nothing when the unlocated line is missing', async () => {
+    renderMarkup();
+    document.getElementById('browse-unlocated')!.remove();
+    await expect(loadModule()).resolves.toBeUndefined();
+  });
+
+  it('does nothing when the view radios are missing', async () => {
+    renderMarkup();
+    for (const option of document.querySelectorAll('[data-view-option]')) option.remove();
+    await expect(loadModule()).resolves.toBeUndefined();
+  });
+});
+
+describe('the map popup', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '';
+    window.history.replaceState(null, '', '/compendium');
+  });
+
+  it('opens a marker into the popup and returns its cards on background click', async () => {
+    await mount();
+    chooseView('map');
+
+    const marker = document.querySelector<HTMLButtonElement>('[data-marker]')!;
+    marker.click();
+
+    expect(document.querySelector<HTMLElement>('[data-map-popup]')!.hidden).toBe(false);
+    expect(document.querySelector('[data-popup-label]')!.textContent).toBe('10.00° N, 20.00° E');
+    expect([...document.querySelectorAll('[data-popup-grid] > li')].map((el) => el.id).sort()).toEqual([
+      'photo-a',
+      'photo-b',
+    ]);
+    expect(document.querySelectorAll('#photo-grid > li').length).toBe(1);
+
+    document.querySelector('[data-map-stage]')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+    expect(document.querySelector<HTMLElement>('[data-map-popup]')!.hidden).toBe(true);
+    expect(document.querySelectorAll('[data-popup-grid] > li')).toHaveLength(0);
+    expect([...document.querySelectorAll('#photo-grid > li')].map((el) => el.id).sort()).toEqual([
+      'photo-a',
+      'photo-b',
+      'photo-c',
+    ]);
+  });
+
+  it('opens the cluster behind the popup through the split button', async () => {
+    await mount();
+    chooseView('map');
+
+    document.querySelector<HTMLButtonElement>('[data-marker]')!.click();
+    const splitButton = document.querySelector<HTMLButtonElement>('[data-popup-action="split"]')!;
+    expect(splitButton.hidden).toBe(false);
+
+    expect(() => splitButton.click()).not.toThrow();
+  });
+
+  it('skips a cluster member with no card in the grid', async () => {
+    await mount();
+    chooseView('map');
+
+    document.getElementById('photo-b')!.remove();
+    document.querySelector<HTMLButtonElement>('[data-marker]')!.click();
+
+    expect([...document.querySelectorAll('[data-popup-grid] > li')].map((el) => el.id)).toEqual(['photo-a']);
+  });
+});
+
+describe('the adopt/release invariant', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '';
+    window.history.replaceState(null, '', '/compendium');
+  });
+
+  it('returns every card to the grid in sort order after any sequence of interactions', async () => {
+    await mount();
+    const all = [...document.querySelectorAll('#photo-grid > li')].map((card) => card.id);
+
+    chooseView('map');
+    document.querySelector<HTMLButtonElement>('[data-marker]')?.click();
+    document.querySelector<HTMLSelectElement>('#sort-select')!.value = 'tier';
+    document.querySelector<HTMLSelectElement>('#sort-select')!.dispatchEvent(new Event('change'));
+    document.querySelector<HTMLButtonElement>('[data-marker]')?.click();
+    chooseView('thumbnails');
+
+    const after = [...document.querySelectorAll('#photo-grid > li')].map((card) => card.id);
+    expect(after).toHaveLength(all.length);
+    expect([...after].sort()).toEqual([...all].sort());
+    expect(document.querySelectorAll('[data-popup-grid] > li')).toHaveLength(0);
   });
 });
