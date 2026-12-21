@@ -74,11 +74,16 @@ if (dataEl && gridEl && selectEl && fromEl && toEl && countEl && sortLabelEl && 
     restoreGrid(state, visible);
   };
 
-  // A cluster's members are always drawn from located photos (compendium-map
-  // filters to those before clustering), so this coordinate pair is never
-  // null. Going through formatLocation keeps the popup's place name
-  // identical to the rest of the site, rather than a second formatting of
-  // the same rounded coordinates.
+  // Two invariants justify the two assertions below, neither checkable here
+  // without duplicating the owning code's own logic:
+  // - `cluster.slugs[0]` is always a slug this file put into `photosBySlug`
+  //   from the same `photos` array, so the lookup is owned by this file.
+  // - compendium-map.ts's `isLocated` filter only ever clusters photos whose
+  //   lat/long are non-null, so `formatLocation` here is never handed a null
+  //   pair — that invariant is owned by compendium-map.ts, not this file.
+  // Going through formatLocation keeps the popup's place name identical to
+  // the rest of the site, rather than a second formatting of the same
+  // rounded coordinates.
   const labelFor = (cluster: MarkerSelection['cluster']): string => {
     const photo = photosBySlug.get(cluster.slugs[0])!;
     return formatLocation(photo.latitude, photo.longitude)!.label;
@@ -97,7 +102,15 @@ if (dataEl && gridEl && selectEl && fromEl && toEl && countEl && sortLabelEl && 
     controller = initCompendiumMap(mapEl, {
       onSelect: (selection) => (selection ? popup.show(selection, labelFor(selection.cluster)) : popup.close()),
     });
+    // Asserts CompendiumMap.astro ships every popup child element atomically
+    // with the figure — owned by that component, not checked here. This is
+    // the weakest assertion in this file: a future edit that drops one popup
+    // child would surface only as an uncaught TypeError on the first marker
+    // click, since this site has no client-side error reporting.
     popup = createMapPopup(mapEl, { adopt, onOpenCluster: (cluster) => map().open(cluster), release })!;
+    // `controller` was just assigned unconditionally above, so this `!` is a
+    // narrowing artefact (TypeScript can't see through the reassignment),
+    // not a skipped check.
     return controller!;
   };
 

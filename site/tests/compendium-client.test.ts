@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { BrowsePhoto } from '../src/lib/photo-browse';
+import { sortPhotos } from '../src/lib/photo-sort';
+import { photoCardId } from '../src/lib/compendium-routes';
 
 const photos: BrowsePhoto[] = [
-  { datetime: '2026-06-01T00:00:00.000Z', slug: 'a', tier: 'S', latitude: 10, longitude: 20 },
-  { datetime: '2026-06-15T00:00:00.000Z', slug: 'b', tier: 'C', latitude: 10, longitude: 20 },
-  { datetime: '2026-05-20T00:00:00.000Z', slug: 'c', tier: 'B', latitude: null, longitude: null },
+  { datetime: '2026-06-01T00:00:00.000Z', latitude: 10, longitude: 20, slug: 'a', tier: 'S' },
+  { datetime: '2026-06-15T00:00:00.000Z', latitude: 10, longitude: 20, slug: 'b', tier: 'C' },
+  { datetime: '2026-05-20T00:00:00.000Z', latitude: null, longitude: null, slug: 'c', tier: 'B' },
 ];
 
 // The map figure, matching CompendiumMap.astro's element contract. The
@@ -420,8 +422,8 @@ describe('view switching', () => {
 
   it('pluralizes the unlocated count when more than one photo has no location', async () => {
     const unlocatedPhotos: BrowsePhoto[] = [
-      { datetime: '2026-06-01T00:00:00.000Z', slug: 'x', tier: 'S', latitude: null, longitude: null },
-      { datetime: '2026-06-02T00:00:00.000Z', slug: 'y', tier: 'A', latitude: null, longitude: null },
+      { datetime: '2026-06-01T00:00:00.000Z', latitude: null, longitude: null, slug: 'x', tier: 'S' },
+      { datetime: '2026-06-02T00:00:00.000Z', latitude: null, longitude: null, slug: 'y', tier: 'A' },
     ];
     document.body.innerHTML = `
       <script type="application/json" id="photo-data">${JSON.stringify(unlocatedPhotos)}</script>
@@ -492,7 +494,9 @@ describe('the map popup', () => {
 
     expect(document.querySelector<HTMLElement>('[data-map-popup]')!.hidden).toBe(false);
     expect(document.querySelector('[data-popup-label]')!.textContent).toBe('10.00° N, 20.00° E');
-    expect([...document.querySelectorAll('[data-popup-grid] > li')].map((el) => el.id).sort()).toEqual([
+    // Adoption order: the cluster's own slug order, which is arrival order
+    // among `located` photos — a before b.
+    expect([...document.querySelectorAll('[data-popup-grid] > li')].map((el) => el.id)).toEqual([
       'photo-a',
       'photo-b',
     ]);
@@ -502,22 +506,62 @@ describe('the map popup', () => {
 
     expect(document.querySelector<HTMLElement>('[data-map-popup]')!.hidden).toBe(true);
     expect(document.querySelectorAll('[data-popup-grid] > li')).toHaveLength(0);
-    expect([...document.querySelectorAll('#photo-grid > li')].map((el) => el.id).sort()).toEqual([
-      'photo-a',
+    // Default (date) sort, unchanged by this sequence: b (newest), a, c.
+    expect([...document.querySelectorAll('#photo-grid > li')].map((el) => el.id)).toEqual([
       'photo-b',
+      'photo-a',
       'photo-c',
     ]);
   });
 
   it('opens the cluster behind the popup through the split button', async () => {
-    await mount();
-    chooseView('map');
+    // A dedicated fixture: two close-but-distinct locations (splittable) plus
+    // a far one, so fitBounds frames at a low zoom with room left to zoom in.
+    const splitPhotos: BrowsePhoto[] = [
+      { datetime: '2026-06-01T00:00:00.000Z', latitude: 10, longitude: 20, slug: 'near-a', tier: 'S' },
+      { datetime: '2026-06-02T00:00:00.000Z', latitude: 10, longitude: 30, slug: 'near-b', tier: 'A' },
+      { datetime: '2026-06-03T00:00:00.000Z', latitude: -40, longitude: -100, slug: 'far', tier: 'B' },
+    ];
+    document.body.innerHTML = `
+      <script type="application/json" id="photo-data">${JSON.stringify(splitPhotos)}</script>
+      ${VIEW_MARKUP}
+      <select id="sort-select"><option value="date">Date</option><option value="tier">Tier</option></select>
+      <input type="checkbox" data-tier-filter value="S" checked />
+      <input type="checkbox" data-tier-filter value="A" checked />
+      <input type="checkbox" data-tier-filter value="B" checked />
+      <input type="checkbox" data-tier-filter value="C" checked />
+      <input type="checkbox" data-tier-filter value="D" checked />
+      <input type="checkbox" data-tier-filter value="E" checked />
+      <input type="checkbox" data-tier-filter value="F" checked />
+      <input type="date" id="filter-from" />
+      <input type="date" id="filter-to" />
+      <p id="browse-count"></p>
+      <ul id="photo-grid">
+        <li id="photo-near-a"><a data-photo-link="near-a" href="/compendium/photos/near-a">a</a></li>
+        <li id="photo-near-b"><a data-photo-link="near-b" href="/compendium/photos/near-b">b</a></li>
+        <li id="photo-far"><a data-photo-link="far" href="/compendium/photos/far">far</a></li>
+      </ul>
+      ${MAP_MARKUP}
+    `;
+    stubStageSize();
+    await loadModule();
 
-    document.querySelector<HTMLButtonElement>('[data-marker]')!.click();
+    chooseView('map');
+    const before = document.querySelectorAll('[data-marker]').length;
+
+    const nearMarker = [...document.querySelectorAll<HTMLButtonElement>('[data-marker]')].find(
+      (button) => (button.dataset.markerSlugs ?? '').split(',').length === 2
+    )!;
+    nearMarker.click();
     const splitButton = document.querySelector<HTMLButtonElement>('[data-popup-action="split"]')!;
     expect(splitButton.hidden).toBe(false);
+    expect(splitButton.textContent).toBe('Zoom in to separate');
 
-    expect(() => splitButton.click()).not.toThrow();
+    splitButton.click();
+
+    // Splitting the cluster zooms in and separates near-a/near-b into their
+    // own markers, so the marker count rises from the clustered total.
+    expect(document.querySelectorAll('[data-marker]').length).toBeGreaterThan(before);
   });
 
   it('skips a cluster member with no card in the grid', async () => {
@@ -539,7 +583,6 @@ describe('the adopt/release invariant', () => {
 
   it('returns every card to the grid in sort order after any sequence of interactions', async () => {
     await mount();
-    const all = [...document.querySelectorAll('#photo-grid > li')].map((card) => card.id);
 
     chooseView('map');
     document.querySelector<HTMLButtonElement>('[data-marker]')?.click();
@@ -549,8 +592,11 @@ describe('the adopt/release invariant', () => {
     chooseView('thumbnails');
 
     const after = [...document.querySelectorAll('#photo-grid > li')].map((card) => card.id);
-    expect(after).toHaveLength(all.length);
-    expect([...after].sort()).toEqual([...all].sort());
+    // The sequence ends on a 'tier' sort, so the expected order is the tier
+    // ordering, not the date order captured at mount — set equality alone
+    // would pass even if restoreGrid emitted the cards scrambled.
+    const expected = sortPhotos(photos, 'tier').map((photo) => photoCardId(photo.slug));
+    expect(after).toEqual(expected);
     expect(document.querySelectorAll('[data-popup-grid] > li')).toHaveLength(0);
   });
 });
