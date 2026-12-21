@@ -7,7 +7,7 @@ import { CLUSTER_RADIUS, clusterPoints, type Cluster } from '../lib/map-clusters
 import { colorForDate, colorsBySlug, legendFor } from '../lib/map-legend';
 import type { BrowsePhoto } from '../lib/photo-browse';
 import { sortPhotos, type SortKey } from '../lib/photo-sort';
-import { fitBounds } from '../lib/slippy-map';
+import { fitBounds, rescale } from '../lib/slippy-map';
 import type { Point } from '../lib/zoom';
 import { createMapStage, type MapStage } from './map-stage';
 
@@ -59,17 +59,15 @@ export function initCompendiumMap(root: HTMLElement, options: CompendiumMapOptio
   const markersEl = root.querySelector<HTMLElement>('[data-map-markers]');
   const legendEl = root.querySelector<HTMLElement>('[data-map-legend]');
   const stageEl = root.querySelector<HTMLElement>('[data-map-stage]');
-  if (!stageEl || !markersEl || !legendEl) return null;
-
-  // These are fixed parts of `[data-map-legend]`'s own markup (CompendiumMap.astro),
-  // never independently absent once `legendEl` itself exists, so they are asserted
-  // rather than re-guarded.
-  const tiersEl = legendEl.querySelector<HTMLElement>('[data-legend-tiers]')!;
-  const datesEl = legendEl.querySelector<HTMLElement>('[data-legend-dates]')!;
-  const gradientEl = legendEl.querySelector<HTMLElement>('[data-legend-gradient]')!;
-  const rugEl = legendEl.querySelector<HTMLElement>('[data-legend-rug]')!;
-  const fromEl = legendEl.querySelector<HTMLElement>('[data-legend-from]')!;
-  const toEl = legendEl.querySelector<HTMLElement>('[data-legend-to]')!;
+  const tiersEl = legendEl?.querySelector<HTMLElement>('[data-legend-tiers]');
+  const datesEl = legendEl?.querySelector<HTMLElement>('[data-legend-dates]');
+  const gradientEl = legendEl?.querySelector<HTMLElement>('[data-legend-gradient]');
+  const rugEl = legendEl?.querySelector<HTMLElement>('[data-legend-rug]');
+  const fromEl = legendEl?.querySelector<HTMLElement>('[data-legend-from]');
+  const toEl = legendEl?.querySelector<HTMLElement>('[data-legend-to]');
+  if (!stageEl || !markersEl || !legendEl || !tiersEl || !datesEl || !gradientEl || !rugEl || !fromEl || !toEl) {
+    return null;
+  }
 
   const listeners = new AbortController();
   const { signal } = listeners;
@@ -111,6 +109,7 @@ export function initCompendiumMap(root: HTMLElement, options: CompendiumMapOptio
     const button = document.createElement('button');
     button.type = 'button';
     button.dataset.marker = '';
+    button.dataset.markerSlugs = cluster.slugs.join(',');
     button.className = MARKER_STYLE;
     button.style.left = `${anchor.x}px`;
     button.style.top = `${anchor.y}px`;
@@ -242,7 +241,12 @@ export function initCompendiumMap(root: HTMLElement, options: CompendiumMapOptio
     open: (cluster) => {
       if (cluster.splittable) {
         fanned = null;
-        stage.moveTo(cluster.center, stage.zoom() + 1);
+        const nextZoom = stage.zoom() + 1;
+        // cluster.center is world pixels at the CURRENT zoom, and world pixels
+        // are zoom-dependent: the same place sits at twice the coordinates one
+        // zoom in. Rescale before handing it over, or the map zooms in on a
+        // different part of the planet.
+        stage.moveTo(rescale(cluster.center, stage.zoom(), nextZoom, { x: 0, y: 0 }), nextZoom);
       } else {
         fanned = [...cluster.slugs];
         stage.render();

@@ -69,7 +69,12 @@ describe('initCompendiumMap', () => {
           <div data-map-markers></div>
           <div data-map-legend>
             <ul data-legend-tiers></ul>
-            <div data-legend-dates hidden></div>
+            <div data-legend-dates hidden>
+              <div data-legend-gradient></div>
+              <div data-legend-rug></div>
+              <span data-legend-from></span>
+              <span data-legend-to></span>
+            </div>
           </div>
         </div>
       </figure>
@@ -132,6 +137,33 @@ describe('initCompendiumMap', () => {
     map.open({ center: { x: 0, y: 0 }, slugs: ['a', 'b'], splittable: true });
     // Separating them is the whole point: the bubble becomes two pins.
     expect(markers().length).toBeGreaterThan(2);
+  });
+
+  it('centers a splittable cluster\'s own members on the stage after opening', () => {
+    const map = mount();
+    // 'c' is distant so fitBounds frames below MAX_ZOOM and the 'a'/'b' pair
+    // stays splittable rather than hitting the privacy ceiling.
+    map.update(
+      [photo('a', 37.16, -80.45), photo('b', 37.16, -79.85), photo('c', 37.16, -90.29375)],
+      'date'
+    );
+    const bubble = markers().find((marker) => marker.dataset.markerSlugs === 'a,b' || marker.dataset.markerSlugs === 'b,a');
+    expect(bubble).toBeDefined();
+    bubble!.click();
+    const cluster = selections.at(-1)!.cluster;
+    expect(cluster.slugs.sort()).toEqual(['a', 'b']);
+    expect(cluster.splittable).toBe(true);
+
+    map.open(cluster);
+
+    const aMarker = markers().find((marker) => marker.dataset.markerSlugs === 'a')!;
+    const bMarker = markers().find((marker) => marker.dataset.markerSlugs === 'b')!;
+    expect(aMarker).toBeDefined();
+    expect(bMarker).toBeDefined();
+    const meanX = (Number.parseFloat(aMarker.style.left) + Number.parseFloat(bMarker.style.left)) / 2;
+    const meanY = (Number.parseFloat(aMarker.style.top) + Number.parseFloat(bMarker.style.top)) / 2;
+    expect(meanX).toBeCloseTo(STAGE.width / 2, 0);
+    expect(meanY).toBeCloseTo(STAGE.height / 2, 0);
   });
 
   it('fans an unsplittable cluster into one leaf per member', () => {
