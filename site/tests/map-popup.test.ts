@@ -58,7 +58,7 @@ describe('createMapPopup', () => {
     map.show(selection(['a', 'b'], false), '37.16° N, 80.45° W');
     expect(el('[data-map-popup]').hidden).toBe(false);
     expect(el('[data-popup-label]').textContent).toBe('37.16° N, 80.45° W');
-    expect(el('[data-popup-count]').textContent).toContain('2');
+    expect(el('[data-popup-count]').textContent).toBe('2 photos here');
   });
 
   it('borrows the cluster’s cards into its own grid', () => {
@@ -96,6 +96,7 @@ describe('createMapPopup', () => {
     const map = mount();
     map.show(selection(['a'], false), 'anywhere');
     expect(el('[data-popup-action="split"]').hidden).toBe(true);
+    expect(el('[data-popup-count]').textContent).toBe('1 photo here');
   });
 
   it('hands the cluster back when the action is used', () => {

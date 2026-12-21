@@ -73,9 +73,10 @@ export function createMapPopup(root: HTMLElement, options: MapPopupOptions): Map
   closeButton.addEventListener('click', close, { signal });
   splitButton.addEventListener(
     'click',
-    // `splitButton` only leaves `hidden` while `show()` has a cluster on
-    // hand, and `close()` hides the whole popup (including this button)
-    // before ever clearing it — so a click here always has a cluster.
+    // `splitButton` only leaves `hidden` once `show()` has assigned
+    // `cluster`, and `close()` hides it again in the same synchronous call
+    // that clears `cluster` — so no state exists in which this button is
+    // clickable with `cluster === null`.
     () => options.onOpenCluster(cluster!),
     { signal }
   );
