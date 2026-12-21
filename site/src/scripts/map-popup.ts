@@ -6,6 +6,23 @@
 import type { Cluster } from '../lib/map-clusters';
 import type { MarkerSelection } from './compendium-map';
 
+/** Stage pixels: half the diameter of the largest marker (a full count pin,
+ * `PIN_SIZE + Math.min(24, n * 2)` in compendium-map.ts, capped at 52px
+ * diameter). */
+const MAX_MARKER_RADIUS = 26;
+
+/** Stage pixels of clearance beyond the largest marker's edge, so the popup's
+ * corner never sits on top of the marker it describes. */
+const POPUP_GAP = 8;
+
+/**
+ * Stage pixels: the offset applied to both axes when placing the popup
+ * relative to its anchor. `radius + gap` keeps the popup's near corner
+ * outside every marker's bounding circle, so the marker stays visible and
+ * clickable even once the popup is frozen open.
+ */
+const POPUP_OFFSET = MAX_MARKER_RADIUS + POPUP_GAP;
+
 export interface MapPopupOptions {
   /** Moves the named cards into the popup grid; owned by compendium-client.ts. */
   adopt: (slugs: string[], into: HTMLElement) => void;
@@ -59,6 +76,7 @@ export function createMapPopup(root: HTMLElement, options: MapPopupOptions): Map
     options.release();
     cluster = null;
     frozen = false;
+    popupEl.style.pointerEvents = 'none';
     popupEl.hidden = true;
   };
 
@@ -68,8 +86,8 @@ export function createMapPopup(root: HTMLElement, options: MapPopupOptions): Map
     // and re-adopt the same cards on every call. Reposition in place instead.
     if (!popupEl.hidden && cluster && sameSlugs(cluster.slugs, selection.cluster.slugs)) {
       cluster = selection.cluster;
-      popupEl.style.left = `${selection.anchor.x}px`;
-      popupEl.style.top = `${selection.anchor.y}px`;
+      popupEl.style.left = `${selection.anchor.x + POPUP_OFFSET}px`;
+      popupEl.style.top = `${selection.anchor.y + POPUP_OFFSET}px`;
       return;
     }
 
@@ -80,8 +98,9 @@ export function createMapPopup(root: HTMLElement, options: MapPopupOptions): Map
     const count = selection.cluster.slugs.length;
     countEl.textContent = `${count} photo${count === 1 ? '' : 's'} here`;
 
-    popupEl.style.left = `${selection.anchor.x}px`;
-    popupEl.style.top = `${selection.anchor.y}px`;
+    popupEl.style.left = `${selection.anchor.x + POPUP_OFFSET}px`;
+    popupEl.style.top = `${selection.anchor.y + POPUP_OFFSET}px`;
+    popupEl.style.pointerEvents = 'none';
 
     splitButton.hidden = count <= 1;
     splitButton.textContent = selection.cluster.splittable ? 'Zoom in to separate' : 'Fan out';
@@ -113,6 +132,7 @@ export function createMapPopup(root: HTMLElement, options: MapPopupOptions): Map
     destroy: () => listeners.abort(),
     freeze: () => {
       frozen = true;
+      popupEl.style.pointerEvents = 'auto';
     },
     isFrozen: () => frozen,
     show,

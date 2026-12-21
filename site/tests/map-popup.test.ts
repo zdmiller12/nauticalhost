@@ -142,11 +142,32 @@ describe('createMapPopup', () => {
     expect(el('[data-map-popup]').hidden).toBe(true);
   });
 
-  it('places itself beside the marker it belongs to', () => {
+  it('places itself beside the marker it belongs to, offset clear of its radius', () => {
     const map = mount();
     map.show(selection(['a'], false), 'anywhere');
-    expect(el('[data-map-popup]').style.left).toBe('100px');
-    expect(el('[data-map-popup]').style.top).toBe('120px');
+    expect(el('[data-map-popup]').style.left).toBe('134px');
+    expect(el('[data-map-popup]').style.top).toBe('154px');
+  });
+
+  it('stays pointer-transparent while unfrozen, so it cannot steal the marker’s hover', () => {
+    const map = mount();
+    map.show(selection(['a'], false), 'anywhere');
+    expect(el('[data-map-popup]').style.pointerEvents).toBe('none');
+  });
+
+  it('becomes interactive once frozen, so the cards inside are clickable', () => {
+    const map = mount();
+    map.show(selection(['a'], false), 'anywhere');
+    map.freeze();
+    expect(el('[data-map-popup]').style.pointerEvents).toBe('auto');
+  });
+
+  it('returns to pointer-transparent on close, so the next hover-show starts transparent', () => {
+    const map = mount();
+    map.show(selection(['a'], false), 'anywhere');
+    map.freeze();
+    map.close();
+    expect(el('[data-map-popup]').style.pointerEvents).toBe('none');
   });
 
   it('releases its listeners on destroy', () => {
@@ -178,14 +199,14 @@ describe('createMapPopup', () => {
     expect(map.isFrozen()).toBe(false);
   });
 
-  it('repositions in place for the same cluster instead of releasing and re-adopting', () => {
+  it('repositions in place for the same cluster instead of releasing and re-adopting, applying the same offset', () => {
     const map = mount();
     map.show(selection(['a', 'b'], false, { x: 10, y: 10 }), 'anywhere');
     map.show(selection(['b', 'a'], false, { x: 50, y: 60 }), 'anywhere');
     expect(released).toBe(1);
     expect(adopted).toEqual([['a', 'b']]);
-    expect(el('[data-map-popup]').style.left).toBe('50px');
-    expect(el('[data-map-popup]').style.top).toBe('60px');
+    expect(el('[data-map-popup]').style.left).toBe('84px');
+    expect(el('[data-map-popup]').style.top).toBe('94px');
   });
 
   it('does not reposition in place when the popup is not currently open', () => {
