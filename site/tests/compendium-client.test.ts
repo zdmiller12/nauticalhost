@@ -41,11 +41,16 @@ const MAP_MARKUP = `
 `;
 
 const VIEW_MARKUP = `
-  <fieldset>
-    <label><input type="radio" name="browse-view" data-view-option value="thumbnails" checked /> Thumbnails</label>
-    <label><input type="radio" name="browse-view" data-view-option value="map" /> Map</label>
-  </fieldset>
-  <span data-sort-label>Sort by</span>
+  <details>
+    <summary>
+      Browse &middot; <span data-summary-view>Thumbnails</span> &middot; <span data-summary-sort>Date</span> &middot; <p id="browse-count"></p>
+    </summary>
+    <fieldset>
+      <label><input type="radio" name="browse-view" data-view-option value="thumbnails" checked /> Thumbnails</label>
+      <label><input type="radio" name="browse-view" data-view-option value="map" /> Map</label>
+    </fieldset>
+    <span data-sort-label>Sort by</span>
+  </details>
   <p id="browse-unlocated" hidden></p>
 `;
 
@@ -74,7 +79,6 @@ function renderMarkup(): void {
     <input type="checkbox" data-tier-filter value="F" checked />
     <input type="date" id="filter-from" />
     <input type="date" id="filter-to" />
-    <p id="browse-count"></p>
     <ul id="photo-grid">
       <li id="photo-b"><a data-photo-link="b" href="/compendium/photos/b">b</a></li>
       <li id="photo-a"><a data-photo-link="a" href="/compendium/photos/a">a</a></li>
@@ -353,7 +357,6 @@ describe('compendium-client filtering', () => {
       <input type="checkbox" data-tier-filter value="F" checked />
       <input type="date" id="filter-from" />
       <input type="date" id="filter-to" />
-      <p id="browse-count"></p>
       <ul id="photo-grid">
         <li id="photo-a"><a data-photo-link="a" href="/compendium/photos/a">a</a></li>
       </ul>
@@ -438,7 +441,6 @@ describe('view switching', () => {
       <input type="checkbox" data-tier-filter value="F" checked />
       <input type="date" id="filter-from" />
       <input type="date" id="filter-to" />
-      <p id="browse-count"></p>
       <ul id="photo-grid">
         <li id="photo-x"><a data-photo-link="x" href="/compendium/photos/x">x</a></li>
         <li id="photo-y"><a data-photo-link="y" href="/compendium/photos/y">y</a></li>
@@ -476,6 +478,62 @@ describe('view switching', () => {
     renderMarkup();
     for (const option of document.querySelectorAll('[data-view-option]')) option.remove();
     await expect(loadModule()).resolves.toBeUndefined();
+  });
+
+  it('does nothing when the summary view segment is missing', async () => {
+    renderMarkup();
+    document.querySelector('[data-summary-view]')!.remove();
+    await expect(loadModule()).resolves.toBeUndefined();
+  });
+
+  it('does nothing when the summary sort segment is missing', async () => {
+    renderMarkup();
+    document.querySelector('[data-summary-sort]')!.remove();
+    await expect(loadModule()).resolves.toBeUndefined();
+  });
+});
+
+describe('the collapsible summary', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '';
+    window.history.replaceState(null, '', '/compendium');
+  });
+
+  it('is collapsed by default', async () => {
+    await mount();
+    expect(document.querySelector('details')!.hasAttribute('open')).toBe(false);
+  });
+
+  it('follows the View toggle', async () => {
+    await mount();
+    expect(document.querySelector('[data-summary-view]')!.textContent).toBe('Thumbnails');
+    chooseView('map');
+    expect(document.querySelector('[data-summary-view]')!.textContent).toBe('Map');
+    chooseView('thumbnails');
+    expect(document.querySelector('[data-summary-view]')!.textContent).toBe('Thumbnails');
+  });
+
+  it('follows the sort select', async () => {
+    await mount();
+    expect(document.querySelector('[data-summary-sort]')!.textContent).toBe('Date');
+    chooseSort('tier');
+    expect(document.querySelector('[data-summary-sort]')!.textContent).toBe('Tier');
+  });
+
+  it('keeps the count inside the summary up to date', async () => {
+    await mount();
+    expect(count()).toBe('3 of 3 photos');
+    toggleTier('C');
+    expect(count()).toBe('2 of 3 photos');
+  });
+
+  it('keeps the unlocated line outside the summary, visible only in Map view', async () => {
+    await mount();
+    const line = document.getElementById('browse-unlocated')!;
+    expect(document.querySelector('details')!.contains(line)).toBe(false);
+    expect(line.hidden).toBe(true);
+    chooseView('map');
+    expect(line.hidden).toBe(false);
   });
 });
 
@@ -535,7 +593,6 @@ describe('the map popup', () => {
       <input type="checkbox" data-tier-filter value="F" checked />
       <input type="date" id="filter-from" />
       <input type="date" id="filter-to" />
-      <p id="browse-count"></p>
       <ul id="photo-grid">
         <li id="photo-near-a"><a data-photo-link="near-a" href="/compendium/photos/near-a">a</a></li>
         <li id="photo-near-b"><a data-photo-link="near-b" href="/compendium/photos/near-b">b</a></li>

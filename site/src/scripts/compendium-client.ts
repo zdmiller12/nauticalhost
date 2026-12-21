@@ -1,7 +1,14 @@
 import { compendiumHref, photoCardId, photoHref } from '../lib/compendium-routes';
 import { formatLocation } from '../lib/photo-display';
-import { filterPhotos, parseBrowseState, parseViewKey, type BrowsePhoto, type BrowseState } from '../lib/photo-browse';
-import { parseSortKey, sortPhotos, type Tier } from '../lib/photo-sort';
+import {
+  filterPhotos,
+  parseBrowseState,
+  parseViewKey,
+  VIEW_LABELS,
+  type BrowsePhoto,
+  type BrowseState,
+} from '../lib/photo-browse';
+import { parseSortKey, SORT_LABELS, sortPhotos, type Tier } from '../lib/photo-sort';
 import { initCompendiumMap, type CompendiumMapController, type MarkerSelection } from './compendium-map';
 import { createMapPopup, type MapPopup } from './map-popup';
 
@@ -15,8 +22,23 @@ const sortLabelEl = document.querySelector<HTMLElement>('[data-sort-label]');
 const mapEl = document.querySelector<HTMLElement>('[data-compendium-map]');
 const unlocatedEl = document.getElementById('browse-unlocated');
 const viewInputs = Array.from(document.querySelectorAll<HTMLInputElement>('[data-view-option]'));
+const summaryViewEl = document.querySelector<HTMLElement>('[data-summary-view]');
+const summarySortEl = document.querySelector<HTMLElement>('[data-summary-sort]');
 
-if (dataEl && gridEl && selectEl && fromEl && toEl && countEl && sortLabelEl && mapEl && unlocatedEl && viewInputs.length > 0) {
+if (
+  dataEl &&
+  gridEl &&
+  selectEl &&
+  fromEl &&
+  toEl &&
+  countEl &&
+  sortLabelEl &&
+  mapEl &&
+  unlocatedEl &&
+  viewInputs.length > 0 &&
+  summaryViewEl &&
+  summarySortEl
+) {
   const photos: BrowsePhoto[] = JSON.parse(dataEl.textContent || '[]');
   const tierBoxes = Array.from(document.querySelectorAll<HTMLInputElement>('[data-tier-filter]'));
   const photosBySlug = new Map(photos.map((photo) => [photo.slug, photo]));
@@ -161,6 +183,8 @@ if (dataEl && gridEl && selectEl && fromEl && toEl && countEl && sortLabelEl && 
       link.setAttribute('href', photoHref(link.dataset.photoLink!, state));
     }
     countEl.textContent = `${matching.length} of ${photos.length} photos`;
+    summaryViewEl.textContent = VIEW_LABELS[state.view];
+    summarySortEl.textContent = SORT_LABELS[state.sort];
 
     gridEl.hidden = state.view === 'map';
     mapEl.hidden = state.view !== 'map';
