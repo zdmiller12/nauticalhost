@@ -20,6 +20,7 @@ Astro 7 + Tailwind 4 static site. Five spaces: Home, the photo "Compendium", Per
 | `npm run build` | Build to `dist/` |
 | `npm run preview` | Serve the production build locally |
 | `npm test` | Vitest + coverage; **100% per-file threshold** on `scripts/` and `src/` (report: `coverage/index.html`) |
+| `npm run generate-favicon` | Rewrites `public/favicon.{svg,png,ico}` from the nav's wheel. Run it after changing `WHEEL` |
 
 ## Layout
 
@@ -27,7 +28,7 @@ Astro 7 + Tailwind 4 static site. Five spaces: Home, the photo "Compendium", Per
 - `src/content/photos/*.yaml` — content; schemas in `src/content/schema.ts`, collections wired in `src/content.config.ts`
 - `src/data/` — hand-edited data that isn't a content collection (`social-links.ts`)
 - `src/components/`, `src/layouts/`, `src/lib/`, `src/scripts/` (client JS), `src/styles/`
-- `scripts/` — CLI tools (`publish-photo`, `publish-photo-csv`, `sync-inaturalist`); `tests/` — Vitest
+- `scripts/` — CLI tools (`publish-photo`, `publish-photo-csv`, `sync-inaturalist`, `generate-favicon`); `tests/` — Vitest
 - `public/` — static files.
 
 ## Personal page

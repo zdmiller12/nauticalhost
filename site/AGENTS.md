@@ -41,6 +41,16 @@
   stacks six logo-widget definitions; it has no hand-written path data. Change
   its proportions through `WHEEL`, and let the build fail rather than ship an
   empty nav.
+- **The favicon is that same wheel.** `public/favicon.{svg,png,ico}` are built
+  from `wheelPaths(WHEEL)` by `npm run generate-favicon`
+  (`src/lib/logo/favicon.ts` for the document, `scripts/lib/favicon.ts` for the
+  set) and committed. `astro build` does not regenerate them, so a change to
+  `WHEEL` moves the nav immediately and the tab icon only once you re-run that.
+  Rasterising is injected, the way `src/lib/logo/package.ts` does it.
+- **A link that starts a line needs an explicit `{' '}` before it.** Astro drops
+  the newline between a text node and the element that follows it; `about.astro`
+  rendered "posted toiNaturalist" for that reason from #6 until it was caught in
+  a browser. Check the built HTML, not the source, when prose runs into a link.
 - **`src/data/social-links.ts` is the only social list.** The footer renders it
   as text, `/personal` renders it as brand-colored pills, `/professional` picks
   LinkedIn out of it. A link's `brandColor` goes through an inline `style`, not
