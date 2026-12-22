@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { createMapPopup, type MapPopup } from '../src/scripts/map-popup';
 import type { Cluster } from '../src/lib/map-clusters';
 
@@ -13,9 +13,23 @@ let adopted: string[][] = [];
 let released = 0;
 let opened: Cluster[] = [];
 
+// Stage and popup boxes, the two measurements placement needs. happy-dom
+// reports 0 for every box, so a test that cares about placement states them;
+// one that does not leaves them at 0, which placePopup reads as "unknown" and
+// so places at the plain anchor offset.
+function stubBoxes(stage: { height: number; width: number }, popup: { height: number; width: number }): void {
+  const stageEl = document.querySelector('[data-map-stage]')!;
+  Object.defineProperty(stageEl, 'clientWidth', { configurable: true, value: stage.width });
+  Object.defineProperty(stageEl, 'clientHeight', { configurable: true, value: stage.height });
+  const popupEl = document.querySelector('[data-map-popup]')!;
+  Object.defineProperty(popupEl, 'offsetWidth', { configurable: true, value: popup.width });
+  Object.defineProperty(popupEl, 'offsetHeight', { configurable: true, value: popup.height });
+}
+
 function mount(): MapPopup {
   document.body.innerHTML = `
     <div data-compendium-map>
+     <div data-map-stage>
       <div data-map-popup hidden>
         <p data-popup-label></p>
         <p data-popup-count></p>
@@ -23,6 +37,7 @@ function mount(): MapPopup {
         <button data-popup-action="split" hidden></button>
         <ul data-popup-grid></ul>
       </div>
+     </div>
     </div>
   `;
   adopted = [];
@@ -38,9 +53,34 @@ function mount(): MapPopup {
 
 const el = (selector: string) => document.querySelector<HTMLElement>(selector)!;
 
+// happy-dom supplies a ResizeObserver that never fires, since it has no
+// layout to observe. This stands in for it so a test can say "the box just
+// grew" -- which in a browser is what an image finishing its download does.
+let fireResize: () => void = () => {};
+let disconnects = 0;
+
+beforeEach(() => {
+  disconnects = 0;
+  fireResize = () => {};
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(callback: () => void) {
+        fireResize = callback;
+      }
+      disconnect(): void {
+        disconnects += 1;
+      }
+      observe(): void {}
+      unobserve(): void {}
+    }
+  );
+});
+
 afterEach(() => {
   popup?.destroy();
   popup = null;
+  vi.unstubAllGlobals();
 });
 
 describe('createMapPopup', () => {
@@ -51,6 +91,109 @@ describe('createMapPopup', () => {
       onOpenCluster: () => {},
       release: () => {},
     })).toBeNull();
+  });
+
+  it('returns null when the stage is absent, since placement cannot be bounded without it', () => {
+    document.body.innerHTML = `
+      <div data-compendium-map>
+        <div data-map-popup hidden>
+          <p data-popup-label></p>
+          <p data-popup-count></p>
+          <button data-popup-action="close"></button>
+          <button data-popup-action="split" hidden></button>
+          <ul data-popup-grid></ul>
+        </div>
+      </div>
+    `;
+    expect(
+      createMapPopup(document.querySelector<HTMLElement>('[data-compendium-map]')!, {
+        adopt: () => {},
+        onOpenCluster: () => {},
+        release: () => {},
+      })
+    ).toBeNull();
+  });
+
+  it('flips the popup to the near side of an anchor in the stage corner', () => {
+    const map = mount();
+    stubBoxes({ height: 448, width: 768 }, { height: 240, width: 224 });
+
+    map.show(selection(['a'], false, { x: 700, y: 400 }), 'corner');
+
+    // Placed down-right it would overrun both edges of an overflow-hidden
+    // stage, which hides it rather than letting it spill.
+    expect(el('[data-map-popup]').style.left).toBe(`${700 - 34 - 224}px`);
+    expect(el('[data-map-popup]').style.top).toBe(`${400 - 34 - 240}px`);
+  });
+
+  it('re-places a popup repositioned onto the same cluster', () => {
+    const map = mount();
+    stubBoxes({ height: 448, width: 768 }, { height: 240, width: 224 });
+
+    map.show(selection(['a', 'b'], false, { x: 100, y: 100 }), 'middle');
+    // Same slugs, so this takes the reposition-in-place path rather than
+    // re-adopting -- which must still respect the stage's edges.
+    map.show(selection(['b', 'a'], false, { x: 700, y: 400 }), 'middle');
+
+    expect(el('[data-map-popup]').style.left).toBe(`${700 - 34 - 224}px`);
+    expect(el('[data-map-popup]').style.top).toBe(`${400 - 34 - 240}px`);
+  });
+
+  it('re-places the popup when its box grows after opening', () => {
+    const map = mount();
+    // What a browser reports while the borrowed cards' images are still
+    // downloading: the popup is real, visible and too short.
+    stubBoxes({ height: 448, width: 768 }, { height: 300, width: 224 });
+
+    map.show(selection(['a'], false, { x: 100, y: 100 }), 'loading');
+    expect(el('[data-map-popup]').style.top).toBe('134px');
+
+    // The images land and the popup grows past what the stage can hold below
+    // the anchor, so it has to be re-placed -- against the new box, not the
+    // one measured a frame earlier.
+    stubBoxes({ height: 448, width: 768 }, { height: 428, width: 224 });
+    fireResize();
+
+    expect(el('[data-map-popup]').style.top).toBe('20px');
+  });
+
+  it('ignores a resize while the popup is closed', () => {
+    const map = mount();
+    stubBoxes({ height: 448, width: 768 }, { height: 428, width: 224 });
+
+    map.show(selection(['a'], false, { x: 100, y: 100 }), 'loading');
+    map.close();
+    // A valid length, since CSSOM drops anything it cannot parse.
+    el('[data-map-popup]').style.top = '-1px';
+    fireResize();
+
+    expect(el('[data-map-popup]').style.top).toBe('-1px');
+  });
+
+  it('stops observing when destroyed', () => {
+    const map = mount();
+    map.destroy();
+    expect(disconnects).toBe(1);
+  });
+
+  it('borrows at most a popup-full of cards and says so', () => {
+    const map = mount();
+
+    map.show(selection(['a', 'b', 'c', 'd', 'e', 'f'], true), 'a busy place');
+
+    // The stage is 448px tall and a row of the 2-column mini-grid is ~153px,
+    // so more than two rows is content the stage would clip away unseen.
+    expect(adopted).toEqual([['a', 'b', 'c', 'd']]);
+    expect(el('[data-popup-count]').textContent).toBe('Showing 4 of 6 photos here');
+  });
+
+  it('shows the whole cluster when it fits, without the subset wording', () => {
+    const map = mount();
+
+    map.show(selection(['a', 'b', 'c', 'd'], true), 'an exactly-full place');
+
+    expect(adopted).toEqual([['a', 'b', 'c', 'd']]);
+    expect(el('[data-popup-count]').textContent).toBe('4 photos here');
   });
 
   it('shows the place label and the photo count', () => {

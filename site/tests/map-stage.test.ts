@@ -159,3 +159,22 @@ describe('pointer capture', () => {
     expect(map.center()).toEqual(before);
   });
 });
+
+describe('the stage as a scroll container', () => {
+  it('undoes any scroll of itself, since the map pans rather than scrolls', () => {
+    mount();
+    const stageEl = document.querySelector<HTMLElement>('[data-map-stage]')!;
+
+    // Markers sit outside the stage's box whenever the map is panned, which
+    // makes an overflow-hidden stage genuinely scrollable even though it shows
+    // no scrollbar: focusing an off-view marker button, or an automation
+    // reaching for one, scrolls the whole map's contents and nothing scrolls
+    // them back. The clip rectangle has to stay put.
+    stageEl.scrollTop = 159;
+    stageEl.scrollLeft = 234;
+    stageEl.dispatchEvent(new Event('scroll'));
+
+    expect(stageEl.scrollTop).toBe(0);
+    expect(stageEl.scrollLeft).toBe(0);
+  });
+});

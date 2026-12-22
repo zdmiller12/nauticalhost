@@ -738,4 +738,57 @@ describe('the adopt/release invariant', () => {
     expect(after).toEqual(expected);
     expect(document.querySelectorAll('[data-popup-grid] > li')).toHaveLength(0);
   });
+
+  it('returns the cards a hover borrowed when the pointer leaves without clicking', async () => {
+    await mount();
+    chooseView('map');
+
+    const marker = document.querySelector<HTMLButtonElement>('[data-marker]')!;
+    marker.dispatchEvent(new Event('pointerenter'));
+    expect(document.querySelectorAll('[data-popup-grid] > li').length).toBeGreaterThan(0);
+    marker.dispatchEvent(new Event('pointerleave'));
+
+    expect(gridOrder()).toEqual(sortPhotos(photos, 'date').map((photo) => photoCardId(photo.slug)));
+    expect(document.querySelectorAll('[data-popup-grid] > li')).toHaveLength(0);
+  });
+
+  it('returns the cards a hover borrowed when a sort change arrives first', async () => {
+    await mount();
+    chooseView('map');
+
+    // No click and no pointerleave: the sort change is the only thing that can
+    // give these cards back, which is why hover is a grid-mutating path.
+    document.querySelector<HTMLButtonElement>('[data-marker]')!.dispatchEvent(new Event('pointerenter'));
+    chooseSort('tier');
+
+    expect(gridOrder()).toEqual(sortPhotos(photos, 'tier').map((photo) => photoCardId(photo.slug)));
+    expect(document.querySelectorAll('[data-popup-grid] > li')).toHaveLength(0);
+  });
+
+  it('returns every card, correctly hidden, after a sequence of hovers, freezes and a fan-out', async () => {
+    await mount();
+
+    chooseView('map');
+    const marker = (): HTMLButtonElement => document.querySelector<HTMLButtonElement>('[data-marker]')!;
+    marker().dispatchEvent(new Event('pointerenter'));
+    marker().click();
+    marker().dispatchEvent(new Event('pointerleave'));
+    // The pin holds two photos at one coordinate, so it can only fan.
+    document.querySelector<HTMLButtonElement>('[data-popup-action="split"]')!.click();
+    const leaf = document.querySelector<HTMLButtonElement>('[data-marker-leaf]')!;
+    leaf.dispatchEvent(new Event('pointerenter'));
+    leaf.click();
+    chooseSort('tier');
+    // The filter change lands last, and lands while the popup is holding
+    // cards, so the returned cards' own visibility is what the final state is
+    // read from rather than something a later re-render would have fixed up.
+    marker().dispatchEvent(new Event('pointerenter'));
+    marker().click();
+    expect(document.querySelectorAll('[data-popup-grid] > li').length).toBeGreaterThan(0);
+    toggleTier('S');
+
+    expect(gridOrder()).toEqual(sortPhotos(photos, 'tier').map((photo) => photoCardId(photo.slug)));
+    expect(visibleOrder()).toEqual(['photo-c', 'photo-b']);
+    expect(document.querySelectorAll('[data-popup-grid] > li')).toHaveLength(0);
+  });
 });

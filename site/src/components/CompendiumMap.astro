@@ -7,8 +7,10 @@ interface Props {
 
 const { source = OPENSTREETMAP } = Astro.props;
 
+// `pointer-events-auto` restores what the controls' wrapper gives up below:
+// the buttons take the pointer, the gaps between them do not.
 const buttonClass =
-  'flex h-9 w-9 items-center justify-center rounded-full border border-line bg-paper/90 text-ink shadow-sm transition-colors hover:text-clay disabled:opacity-40 disabled:hover:text-ink';
+  'pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-line bg-paper/90 text-ink shadow-sm transition-colors hover:text-clay disabled:opacity-40 disabled:hover:text-ink';
 ---
 <!-- Hidden until compendium-client.ts switches the view, so the thumbnails
      remain the no-JS presentation. Mirrors PhotoMap.astro's element contract:
@@ -31,10 +33,16 @@ const buttonClass =
       <div data-map-markers class="absolute inset-0"></div>
 
       <!-- Legend. compendium-map.ts fills exactly one of these two and hides
-           the other, per the active scale. -->
+           the other, per the active scale.
+
+           `pointer-events-none`: the legend explains the colors and holds
+           nothing interactive, but it overlays the stage's top-left corner,
+           so a pin panned underneath it would otherwise be unhoverable and
+           unclickable with nothing to say why. Same device as the unfrozen
+           popup, for the same reason. -->
       <div
         data-map-legend
-        class="absolute left-3 top-3 max-w-[14rem] rounded-md border border-line bg-paper/90 p-2 text-xs text-ink-muted shadow-sm"
+        class="pointer-events-none absolute left-3 top-3 max-w-[14rem] rounded-md border border-line bg-paper/90 p-2 text-xs text-ink-muted shadow-sm"
       >
         <ul data-legend-tiers class="space-y-1"></ul>
         <div data-legend-dates hidden>
@@ -76,7 +84,11 @@ const buttonClass =
       </div>
     </div>
 
-    <div class="absolute bottom-3 right-3 flex gap-2">
+    <!-- A layout wrapper, not a control: its own box spans all three buttons
+         plus the gaps between them, and over a map that box is a dead zone
+         that swallows hovers and clicks meant for a pin underneath. The
+         buttons take `pointer-events-auto` back individually. -->
+    <div class="pointer-events-none absolute bottom-3 right-3 flex gap-2">
       <button type="button" data-map-action="zoom-out" aria-label="Zoom out" class={buttonClass}>
         <svg viewBox="0 0 20 20" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 10h12" /></svg>
       </button>

@@ -275,6 +275,22 @@ export function createMapStage(root: HTMLElement, options: MapStageOptions): Map
 
   window.addEventListener('resize', () => render(), { signal });
 
+  // The stage is overflow-hidden, but overlays draw outside its box whenever
+  // the map is panned — so it is a real scroll container with no scrollbar,
+  // and anything that reveals an off-view child scrolls it. Focusing a marker
+  // button outside the view is the ordinary way in: the browser scrolls the
+  // nearest scrollable ancestor, every tile and marker shifts under the clip,
+  // and nothing scrolls them back. Panning is this map's only way to move, so
+  // scrolling is undone rather than interpreted.
+  stageEl.addEventListener(
+    'scroll',
+    () => {
+      stageEl.scrollLeft = 0;
+      stageEl.scrollTop = 0;
+    },
+    { signal }
+  );
+
   render();
   return stage;
 }

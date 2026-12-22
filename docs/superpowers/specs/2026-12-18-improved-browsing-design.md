@@ -52,10 +52,18 @@ capped at 14 for the same reason — zooming to street level would imply precisi
 the data does not have. Both constants stay untouched here.
 
 **Pins therefore collide, and some collide permanently.** Across the 55 located
-photos there are 20 distinct coordinates, one of them holding 7 photos. At zoom
-14 a 0.01° separation is roughly 146 px, so *distinct* coordinates always pull
-apart if you zoom far enough — but identical ones never do. A pin is a *place*,
-not a photo, and the design says so throughout.
+photos there are 10 distinct rounded coordinates, sized 15, 13, 12, 5, 2, 2, 2,
+2, 1, 1. At zoom 14 a 0.01° separation is roughly 146 px, so *distinct*
+coordinates always pull apart if you zoom far enough — but identical ones never
+do. A pin is a *place*, not a photo, and the design says so throughout.
+
+> **Amended 2026-12-21.** This paragraph originally read "20 distinct
+> coordinates, one of them holding 7 photos", which was measured before
+> rounding. The real figures are above, and the largest permanently
+> unsplittable pin holds **15**, not 7 — which is what the popup's mini-grid
+> cap and the spiderfy fan have to survive. Nothing failed when the data moved,
+> because the reasoning about cluster sizes lives in prose rather than in a
+> test.
 
 **Not every photo has a location.** 3 of 58 carry no coordinates. The map states
 this rather than silently dropping them.
@@ -181,7 +189,7 @@ An unsplittable cluster **spiderfies** instead: members fan onto a circle of
 leader lines radiating from the anchor, each leaf a pin of its own, and clicking a
 leaf opens the popup for that single photo. This is not a second feature bolted on
 — it is what "zoom in farther" resolves to when farther does not exist. Without
-it, the 7-photo cluster would be a marker nothing could ever open, at any zoom,
+it, the 15-photo cluster would be a marker nothing could ever open, at any zoom,
 forever.
 
 ### Where the cluster action lives
@@ -194,7 +202,7 @@ is not.
 
 Letting a bubble-click zoom instead would have given the same gesture two
 different meanings depending on how many photos happened to share a coordinate,
-and would have made the collection's largest cluster — the 7-photo one — the only
+and would have made the collection's largest cluster — the 15-photo one — the only
 marker whose click did nothing at all. Routing it through the popup also means the
 action arrives with a label explaining what it will do, rather than as a gesture
 to be discovered.
@@ -222,6 +230,16 @@ a click on the map dismisses it.
 
 **The mini-grid holds the real `PhotoCard` nodes**, borrowed from the hidden
 thumbnail grid and released back on close — not a second card implementation.
+
+> **Amended 2026-12-21.** It holds at most **four** of them, with the count
+> line reading "Showing 4 of 15 photos here" beyond that. The stage is 28rem
+> and clips its overflow, and a row of real cards is ~153px, so a fifth card
+> was being cut away with no scrollbar and nothing to say it existed. A cap
+> rather than a scroll container because an unfrozen popup is
+> `pointer-events: none` — the other half of keeping a popup from stealing its
+> own marker's pointer — so a hovered popup would offer a list that cannot be
+> scrolled. The remaining photos stay reachable through the header's existing
+> "Fan out" / "Zoom in to separate".
 
 Reuse works because the card is already exactly what the popup needs. The one
 thing that would have broken it is a per-photo "View" button, which cannot nest
