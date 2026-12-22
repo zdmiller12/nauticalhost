@@ -2,6 +2,7 @@
 import TierHelp from './TierHelp.astro';
 import { SORT_KEYS, SORT_LABELS, TIERS } from '../lib/photo-sort';
 import { TIER_DOT_CLASS } from '../lib/tier-color';
+import { VIEW_KEYS, VIEW_LABELS } from '../lib/photo-browse';
 
 interface Props {
   earliest: string;
@@ -15,35 +16,62 @@ const fieldClass = 'rounded border border-line bg-paper px-2 py-1 text-ink';
 const groupLabelClass = 'text-xs font-semibold uppercase tracking-wider text-ink-muted';
 ---
 <div class="mt-4 space-y-3 rounded-lg border border-line bg-paper p-3 text-sm text-ink-muted">
-  <label class="flex items-center gap-2">
-    Sort by
-    <select id="sort-select" class={fieldClass}>
-      {SORT_KEYS.map((key) => <option value={key}>{SORT_LABELS[key]}</option>)}
-    </select>
-  </label>
+  <!-- Collapsed by default: the summary alone reports the state that matters,
+       so collapsing costs no information. -->
+  <details>
+    <summary class="cursor-pointer font-semibold text-ink">
+      <!-- A span, not a p: `summary` takes phrasing content, so a block-level
+           child here is invalid HTML even though it renders. The id and the
+           aria-live region are what the client and its tests rely on. -->
+      Browse &middot; <span data-summary-view>{VIEW_LABELS.thumbnails}</span> &middot; <span data-summary-sort>{SORT_LABELS.date}</span> &middot; <span id="browse-count" aria-live="polite">{total} of {total} photos</span>
+    </summary>
 
-  <fieldset>
-    <legend class={groupLabelClass}>Tiers<TierHelp /></legend>
-    <div class="mt-1.5 flex flex-wrap gap-x-3 gap-y-1.5">
-      {TIERS.map((tier) => (
-        <label class="flex items-center gap-1.5">
-          <input type="checkbox" data-tier-filter value={tier} checked class="accent-clay" />
-          <span class={`h-2 w-2 rounded-full ${TIER_DOT_CLASS[tier]}`}></span>
-          {tier}
-        </label>
-      ))}
+    <div class="mt-3 space-y-3">
+      <fieldset>
+        <legend class={groupLabelClass}>View</legend>
+        <div class="mt-1.5 flex gap-3">
+          {VIEW_KEYS.map((key) => (
+            <label class="flex items-center gap-1.5">
+              <input type="radio" name="browse-view" data-view-option value={key} checked={key === 'thumbnails'} class="accent-clay" />
+              {VIEW_LABELS[key]}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <label class="flex items-center gap-2">
+        <!-- Nothing is ordered on a map, so the same control reads "Color by" there. -->
+        <span data-sort-label>Sort by</span>
+        <select id="sort-select" class={fieldClass}>
+          {SORT_KEYS.map((key) => <option value={key}>{SORT_LABELS[key]}</option>)}
+        </select>
+      </label>
+
+      <fieldset>
+        <legend class={groupLabelClass}>Tiers<TierHelp /></legend>
+        <div class="mt-1.5 flex flex-wrap gap-x-3 gap-y-1.5">
+          {TIERS.map((tier) => (
+            <label class="flex items-center gap-1.5">
+              <input type="checkbox" data-tier-filter value={tier} checked class="accent-clay" />
+              <span class={`h-2 w-2 rounded-full ${TIER_DOT_CLASS[tier]}`}></span>
+              {tier}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend class={groupLabelClass}>Dates</legend>
+        <div class="mt-1.5 flex flex-wrap items-center gap-2">
+          <input type="date" id="filter-from" min={earliest} max={latest} aria-label="Earliest capture date" class={fieldClass} />
+          <span aria-hidden="true">&rarr;</span>
+          <input type="date" id="filter-to" min={earliest} max={latest} aria-label="Latest capture date" class={fieldClass} />
+        </div>
+      </fieldset>
     </div>
-  </fieldset>
+  </details>
 
-  <fieldset>
-    <legend class={groupLabelClass}>Dates</legend>
-    <div class="mt-1.5 flex flex-wrap items-center gap-2">
-      <input type="date" id="filter-from" min={earliest} max={latest} aria-label="Earliest capture date" class={fieldClass} />
-      <span aria-hidden="true">&rarr;</span>
-      <input type="date" id="filter-to" min={earliest} max={latest} aria-label="Latest capture date" class={fieldClass} />
-    </div>
-  </fieldset>
-
-  <!-- aria-live so a filter change is announced, not just rendered. -->
-  <p id="browse-count" aria-live="polite">{total} of {total} photos</p>
+  <!-- Shown only in Map view: a photo with no coordinates cannot be placed.
+       Stays outside <details> so it's visible while the controls are collapsed. -->
+  <p id="browse-unlocated" hidden class="text-ink-muted"></p>
 </div>

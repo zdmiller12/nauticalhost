@@ -106,7 +106,7 @@ per-file 100% gate), DOM wiring in `src/scripts/`, markup in `src/components/`.
 |---|---|
 | `src/lib/photo-browse.ts` | `BrowsePhoto`, `BrowseFilter`, `BrowseState`, `filterPhotos`, `parseBrowseState`, `browseQuery` |
 | `src/lib/map-clusters.ts` | Grouping projected points into clusters at a zoom; the `splittable` determination |
-| `src/lib/map-legend.ts` | `legendFor(photos, sortKey)` → ordered buckets of `{ color, label, slugs }`; `bucketDatesForLegend` |
+| `src/lib/map-legend.ts` | `legendFor(photos, sortKey)` → a discrete tier scale or a continuous date scale; `colorForDate` |
 
 `BrowsePhoto` is `PhotoSummary` plus `latitude` and `longitude` and nothing else —
 the map needs coordinates, and §"The popup" explains why it needs no image data.
@@ -203,8 +203,13 @@ Rendering:
 
 - A single-member pin takes its bucket's color.
 - A multi-member bubble is sized by member count and shows the count as a label.
-- A bubble whose members span several buckets gets a segmented ring, so a mixed
-  cluster is visibly mixed rather than arbitrarily assigned one member's color.
+- A multi-member bubble gets a segmented ring carrying **one wedge per member**,
+  ordered by the active scale, so a mixed cluster is visibly mixed rather than
+  arbitrarily assigned one member's color. Per-member rather than per-bucket
+  because date is continuous and has no buckets to segment by: under Color by Date
+  the ring reads as a small time-wheel of its members' own dates, and under Color
+  by Tier adjacent members sharing a tier simply merge into one visual band. One
+  implementation serves both scales.
 - Every pin and bubble carries a white outline and drop shadow, so color is never
   the only thing distinguishing a marker from the terrain beneath it.
 
@@ -269,19 +274,49 @@ The bar holds:
 Beneath the bar, a live count — `55 of 58 photos` — and in Map view a second line,
 `3 photos have no location`.
 
-The legend renders in the map's corner from `legendFor`. For tier, the buckets are
-the tiers present in the filtered set, in tier-rank order. For date, they are time
-buckets produced by `bucketDatesForLegend`.
+The legend renders in the map's corner from `legendFor`, which returns one of two
+shapes because tier and date are two different kinds of scale:
 
-**Date bucketing: five equal-time bins across the filtered span**, newest first to
-match the sort, each labelled by its own date range, and empty bins kept in the
-legend rather than dropped — a season with no photos is information, not noise.
+```ts
+type Legend =
+  | { kind: 'tier'; buckets: { color: string; label: string; slugs: string[] }[] }
+  | { kind: 'date'; from: string; marks: number[]; to: string };
+```
 
-The alternative considered was equal-count (quantile) bins, which guarantee every
-bucket is populated at the cost of uneven, awkward labels. Equal-time wins because
-the legend is standing in for a time axis, and an axis with uneven ticks misreads.
-The bin count is a named constant, so switching strategies later is a change in
-one function with its tests already around it.
+For **tier** — an ordinal scale — the buckets are the tiers present in the
+filtered set, in tier-rank order, each a swatch beside its label.
+
+For **date**, the color is a **continuous sequential ramp** across the filtered
+span, and the legend is a gradient bar labelled with the span's endpoints.
+`marks` carries each photo's fractional position along that span, drawn as a
+notch beneath the bar — a rug plot of where the collection actually falls.
+
+Date is a continuous quantity, so it gets a continuous encoding. Binning it into
+fixed bins was the earlier decision here and it was wrong in both directions at
+once: two photos a day apart can straddle a bin boundary and render maximally
+different, while two photos ten weeks apart inside one bin render identical. The
+rejected rationale — that the legend stands in for a time axis, and an axis with
+uneven ticks misreads — argues against binning itself, since bins are very chunky
+ticks.
+
+What binning bought, and what replaces it:
+
+- **Matching a pin to a date.** Swatches let a visitor name a bucket; a ramp only
+  places a pin along the span. Both are approximate, and bins add false precision
+  at the boundaries and false identity within a bin.
+- **Showing gaps.** Empty bins were kept deliberately, because a season with no
+  photos is information. The rug plot keeps that and improves on it: the notches
+  show the real distribution, not merely which fifths happen to be empty.
+- **A single bucket shape for both modes.** Given up on purpose. The tagged union
+  is slightly more type surface in exchange for being honest that an ordinal
+  scale and a continuous one are not interchangeable.
+
+**The date ramp uses a different hue family from the tier greens**, with monotone
+lightness so the signal survives any color vision. Two "Color by" modes that
+produced the same colors would make the control's setting unreadable from the map.
+
+`bucketDatesForLegend` does not exist in this design. The equal-time-versus-
+equal-count question was created by binning, not by the data.
 
 ## Tier palette
 
@@ -348,7 +383,7 @@ module here ships with its tests in the same change.
 |---|---|
 | `photo-browse.ts` | Unit: filter boundaries (inclusive dates, empty tier set, absent params), round-tripping `parseBrowseState` ↔ `browseQuery` |
 | `map-clusters.ts` | Unit, pure point math in the style of `slippy-map.test.ts`: grouping radius, the `splittable` determination at and below `MAX_ZOOM`, identical-coordinate clusters |
-| `map-legend.ts` | Unit: bucket ordering, labels, tiers absent from the filtered set, date bins over a one-day span and an empty set, empty bins retained |
+| `map-legend.ts` | Unit: tier bucket ordering and labels, tiers absent from the filtered set; for date, ramp endpoints, monotone position mapping, rug-mark positions, and the degenerate spans — a single photo, a one-day span (zero width, no division by zero) and an empty set |
 | `fitBounds` | Unit: single point, antimeridian span, a span wider than `MAX_ZOOM` allows |
 | `map-stage.ts` | Covered by `tests/photo-map.test.ts` continuing to pass unchanged |
 | `compendium-map.ts` | happy-dom, in the style of `photo-map.test.ts`: pin rendering, click freezing the popup for both single pins and bubbles, the popup header offering zoom vs. fan-out per `splittable`, dismiss by `×`/Escape/map-click, `adopt`/`release` returning every card |

@@ -142,3 +142,42 @@ export function screenOffset(location: LatLon, center: Point, viewport: Size, zo
     y: target.y - center.y + viewport.height / 2,
   };
 }
+
+/**
+ * The world-pixel center and the largest zoom that frames every location in
+ * `viewport`. Clamped through `clampZoom`, so the privacy ceiling is respected
+ * by construction rather than by a caller remembering to.
+ *
+ * Longitudes are framed as given rather than wrapped, so a set straddling the
+ * antimeridian is framed the long way round: correct, just not minimal. Taking
+ * the short way is real work for a collection that sits in one region, and a
+ * wrong guess about which way round is "short" frames the wrong half of the
+ * planet.
+ *
+ * An empty set has nothing to frame, so it yields the whole world rather than a
+ * confident zoom onto the Gulf of Guinea.
+ */
+export function fitBounds(locations: LatLon[], viewport: Size): { center: Point; zoom: number } {
+  if (locations.length === 0) {
+    return { center: project({ latitude: 0, longitude: 0 }, MIN_ZOOM), zoom: MIN_ZOOM };
+  }
+
+  // Measure at zoom 0 and scale: the world doubles per zoom level, so a span
+  // measured once answers the question at every zoom.
+  const points = locations.map((location) => project(location, 0));
+  const xs = points.map((point) => point.x);
+  const ys = points.map((point) => point.y);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+
+  // A zero span (one location, or several at one rounded coordinate) fits at
+  // any zoom, so it takes the ceiling: Infinity clamps to MAX_ZOOM.
+  const fitX = maxX > minX ? Math.log2(viewport.width / (maxX - minX)) : Infinity;
+  const fitY = maxY > minY ? Math.log2(viewport.height / (maxY - minY)) : Infinity;
+  const zoom = clampZoom(Math.floor(Math.min(fitX, fitY)));
+
+  const scale = 2 ** zoom;
+  return { center: { x: ((minX + maxX) / 2) * scale, y: ((minY + maxY) / 2) * scale }, zoom };
+}

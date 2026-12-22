@@ -3,10 +3,11 @@ import { compendiumHref, photoCardId, photoHref } from '../src/lib/compendium-ro
 import { DEFAULT_BROWSE_STATE, DEFAULT_FILTER } from '../src/lib/photo-browse';
 import type { BrowseState } from '../src/lib/photo-browse';
 
-const byTier: BrowseState = { filter: DEFAULT_FILTER, sort: 'tier' };
+const byTier: BrowseState = { filter: DEFAULT_FILTER, sort: 'tier', view: 'thumbnails' };
 const filtered: BrowseState = {
   filter: { from: '2026-01-01', tiers: ['S', 'A'], to: null },
   sort: 'tier',
+  view: 'thumbnails',
 };
 
 describe('compendium-routes', () => {

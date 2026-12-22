@@ -7,6 +7,7 @@ import {
   TILE_SIZE,
   clampCenter,
   clampZoom,
+  fitBounds,
   project,
   rescale,
   screenOffset,
@@ -166,5 +167,77 @@ describe('screenOffset', () => {
     const offset = screenOffset(location, { x: anchor.x + 50, y: anchor.y + 20 }, { height: 192, width: 640 }, DEFAULT_ZOOM);
 
     expect(offset).toEqual({ x: 270, y: 76 });
+  });
+});
+
+describe('fitBounds', () => {
+  const VIEWPORT = { height: 400, width: 640 };
+
+  it('frames a single location at the maximum zoom', () => {
+    const only = { latitude: 37.16, longitude: -80.45 };
+    const fit = fitBounds([only], VIEWPORT);
+    expect(fit.zoom).toBe(MAX_ZOOM);
+    expect(fit.center).toEqual(project(only, MAX_ZOOM));
+  });
+
+  it('shows the whole world when there is nothing to frame', () => {
+    const fit = fitBounds([], VIEWPORT);
+    expect(fit.zoom).toBe(MIN_ZOOM);
+    expect(fit.center).toEqual(project({ latitude: 0, longitude: 0 }, MIN_ZOOM));
+  });
+
+  it('frames every location inside the viewport', () => {
+    const locations = [
+      { latitude: 37.16, longitude: -80.45 },
+      { latitude: 36.84, longitude: -79.92 },
+      { latitude: 37.51, longitude: -80.98 },
+    ];
+    const { center, zoom } = fitBounds(locations, VIEWPORT);
+    for (const location of locations) {
+      const offset = screenOffset(location, center, VIEWPORT, zoom);
+      expect(offset.x).toBeGreaterThanOrEqual(0);
+      expect(offset.x).toBeLessThanOrEqual(VIEWPORT.width);
+      expect(offset.y).toBeGreaterThanOrEqual(0);
+      expect(offset.y).toBeLessThanOrEqual(VIEWPORT.height);
+    }
+  });
+
+  it('picks the largest zoom that still frames them', () => {
+    const locations = [
+      { latitude: 37.16, longitude: -80.45 },
+      { latitude: 37.51, longitude: -80.98 },
+    ];
+    const { zoom } = fitBounds(locations, VIEWPORT);
+    const spanAt = (z: number) => {
+      const points = locations.map((location) => project(location, z));
+      return { x: Math.abs(points[0].x - points[1].x), y: Math.abs(points[0].y - points[1].y) };
+    };
+    // It fits at the chosen zoom...
+    expect(spanAt(zoom).x).toBeLessThanOrEqual(VIEWPORT.width);
+    expect(spanAt(zoom).y).toBeLessThanOrEqual(VIEWPORT.height);
+    // ...and one step further in would not, which is what "largest" means.
+    const tighter = spanAt(zoom + 1);
+    expect(tighter.x > VIEWPORT.width || tighter.y > VIEWPORT.height).toBe(true);
+  });
+
+  it('respects the privacy ceiling for a span tighter than the cap allows', () => {
+    const locations = [
+      { latitude: 37.16, longitude: -80.45 },
+      { latitude: 37.1601, longitude: -80.4501 },
+    ];
+    expect(fitBounds(locations, VIEWPORT).zoom).toBe(MAX_ZOOM);
+  });
+
+  it('frames an antimeridian-spanning set the long way, at the zoom floor', () => {
+    const locations = [
+      { latitude: 0, longitude: -179 },
+      { latitude: 0, longitude: 179 },
+    ];
+    const fit = fitBounds(locations, VIEWPORT);
+    // 358 degrees of longitude does not fit in 640px even fully zoomed out, so
+    // the zoom floor is what frames it, and the center is the midpoint of the
+    // longitudes as given -- not the short way across the dateline.
+    expect(fit.zoom).toBe(MIN_ZOOM);
+    expect(fit.center).toEqual(project({ latitude: 0, longitude: 0 }, MIN_ZOOM));
   });
 });

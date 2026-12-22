@@ -93,6 +93,13 @@ describe('initPhotoMap', () => {
     expect(() => stop()).not.toThrow();
   });
 
+  it('returns a no-op teardown when the pin is the only thing present', () => {
+    document.body.innerHTML = '<figure data-photo-map><div data-map-pin></div></figure>';
+    const stop = initPhotoMap(document.querySelector<HTMLElement>('[data-photo-map]')!);
+    expect(stop).toBeTypeOf('function');
+    expect(() => stop()).not.toThrow();
+  });
+
   it('covers the stage with OpenStreetMap tiles at the default zoom', () => {
     start();
     expect(images().length).toBeGreaterThan(1);

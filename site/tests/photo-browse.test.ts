@@ -6,6 +6,7 @@ import {
   filterPhotos,
   isFiltered,
   parseBrowseState,
+  parseViewKey,
 } from '../src/lib/photo-browse';
 import type { BrowseState } from '../src/lib/photo-browse';
 import type { PhotoSummary } from '../src/lib/photo-sort';
@@ -64,6 +65,7 @@ describe('parseBrowseState', () => {
     expect(parse('sort=tier&from=2026-01-01&to=2026-06-30&tiers=S,A')).toEqual({
       filter: { from: '2026-01-01', tiers: ['S', 'A'], to: '2026-06-30' },
       sort: 'tier',
+      view: 'thumbnails',
     });
   });
 
@@ -88,11 +90,19 @@ describe('browseQuery', () => {
   });
 
   it('emits only the non-default parts, unescaped', () => {
-    expect(browseQuery({ filter: DEFAULT_FILTER, sort: 'tier' })).toBe('?sort=tier');
-    expect(browseQuery({ filter: { ...DEFAULT_FILTER, from: '2026-01-01' }, sort: 'date' })).toBe('?from=2026-01-01');
-    expect(browseQuery({ filter: { ...DEFAULT_FILTER, to: '2026-01-01' }, sort: 'date' })).toBe('?to=2026-01-01');
-    expect(browseQuery({ filter: { ...DEFAULT_FILTER, tiers: ['S', 'A'] }, sort: 'date' })).toBe('?tiers=S,A');
-    expect(browseQuery({ filter: { ...DEFAULT_FILTER, tiers: [] }, sort: 'date' })).toBe('?tiers=');
+    expect(browseQuery({ filter: DEFAULT_FILTER, sort: 'tier', view: 'thumbnails' })).toBe('?sort=tier');
+    expect(
+      browseQuery({ filter: { ...DEFAULT_FILTER, from: '2026-01-01' }, sort: 'date', view: 'thumbnails' }),
+    ).toBe('?from=2026-01-01');
+    expect(browseQuery({ filter: { ...DEFAULT_FILTER, to: '2026-01-01' }, sort: 'date', view: 'thumbnails' })).toBe(
+      '?to=2026-01-01',
+    );
+    expect(
+      browseQuery({ filter: { ...DEFAULT_FILTER, tiers: ['S', 'A'] }, sort: 'date', view: 'thumbnails' }),
+    ).toBe('?tiers=S,A');
+    expect(browseQuery({ filter: { ...DEFAULT_FILTER, tiers: [] }, sort: 'date', view: 'thumbnails' })).toBe(
+      '?tiers=',
+    );
   });
 
   it('round-trips every state parseBrowseState can produce', () => {
@@ -101,6 +111,46 @@ describe('browseQuery', () => {
     const state: BrowseState = {
       filter: { from: '2026-01-01', tiers: ['S', 'C'], to: '2026-06-30' },
       sort: 'tier',
+      view: 'thumbnails',
+    };
+    expect(parseBrowseState(new URLSearchParams(browseQuery(state).slice(1)))).toEqual(state);
+  });
+});
+
+describe('view', () => {
+  it('defaults to thumbnails when absent or unknown', () => {
+    expect(parseViewKey(null)).toBe('thumbnails');
+    expect(parseViewKey('gallery')).toBe('thumbnails');
+    expect(parseViewKey(undefined)).toBe('thumbnails');
+  });
+
+  it('parses the map view', () => {
+    expect(parseViewKey('map')).toBe('map');
+  });
+
+  it('reads the view out of the query string', () => {
+    expect(parseBrowseState(new URLSearchParams('view=map')).view).toBe('map');
+  });
+
+  it('omits the default view from the query but keeps the map view', () => {
+    expect(browseQuery({ ...DEFAULT_BROWSE_STATE, view: 'thumbnails' })).toBe('');
+    expect(browseQuery({ ...DEFAULT_BROWSE_STATE, view: 'map' })).toBe('?view=map');
+  });
+
+  it('puts the view first, so the URL reads presentation then selection', () => {
+    const query = browseQuery({
+      filter: { from: '2025-11-01', tiers: ['S', 'A', 'B'], to: '2026-06-30' },
+      sort: 'tier',
+      view: 'map',
+    });
+    expect(query).toBe('?view=map&sort=tier&from=2025-11-01&to=2026-06-30&tiers=S,A,B');
+  });
+
+  it('round-trips every state through the query string', () => {
+    const state = {
+      filter: { from: '2026-01-01', tiers: ['S' as const], to: '2026-02-01' },
+      sort: 'tier' as const,
+      view: 'map' as const,
     };
     expect(parseBrowseState(new URLSearchParams(browseQuery(state).slice(1)))).toEqual(state);
   });

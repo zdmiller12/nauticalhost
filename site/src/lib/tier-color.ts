@@ -15,3 +15,16 @@ export const TIER_DOT_CLASS: Record<Tier, string> = {
   E: 'bg-tier-e',
   F: 'bg-tier-f',
 };
+
+// Written out for the same reason as TIER_DOT_CLASS above: a runtime color
+// goes through an inline `style`, and the value must be a literal here rather
+// than interpolated. Order mirrors `TIERS` -- tier-list rank order.
+export const TIER_COLOR_VAR: Record<Tier, string> = {
+  S: 'var(--color-tier-s)',
+  A: 'var(--color-tier-a)',
+  B: 'var(--color-tier-b)',
+  C: 'var(--color-tier-c)',
+  D: 'var(--color-tier-d)',
+  E: 'var(--color-tier-e)',
+  F: 'var(--color-tier-f)',
+};
