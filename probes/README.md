@@ -74,6 +74,8 @@ one-line edits, and each is caught:
 | Popup on the marker's centre | `POPUP_OFFSET = 0` in `map-popup.ts` | `freeze.js` — "placed clear of its own marker" only; the `elementFromPoint` check passes, because an unfrozen popup is `pointer-events: none` and hit-testing skips it |
 | Placement checking only the far edge | drop `value >= 0` from `fits` in `map-popup-layout.ts` | `placement.js` — all four corners |
 | Trusting the first measurement | drop the `ResizeObserver` re-place in `map-popup.ts` | `placement.js` — all four corners (the popup grows ~110px when its images land) |
+| An overlay swallowing the pointer | drop `pointer-events-none` from the legend, or from the controls' wrapper, in `CompendiumMap.astro` | `placement.js` — top-left and bottom-right respectively; both were seen failing before the fix, not just after |
+| The stage left scrolled | drop the `scroll` listener in `map-stage.ts` | `placement.js` — "refuses to stay scrolled" |
 
 The two "still passes" notes in that table are the point of writing it down:
 both are checks that look like they cover the bug and don't.

@@ -255,6 +255,19 @@ encode/decode pair, so "what does *next* mean right now" has one answer.
   stage, and since the borrowed cards' images arrive after the popup opens
   (~110px of growth against ~20px of slack), a `ResizeObserver` re-places it
   instead of trusting the first measurement.
+- **Overlays over the map are pointer-transparent unless they need not to be.**
+  The legend holds nothing interactive, so it takes `pointer-events-none`
+  outright; the zoom/expand cluster's wrapper does too, with the three buttons
+  taking `pointer-events-auto` back individually — otherwise the wrapper's box
+  and the gaps between the buttons are dead zones that swallow hovers meant for
+  a pin underneath. A pin under an actual button is still unreachable until you
+  pan, the way it is on any map with overlay controls.
+- **The stage pans; it never scrolls.** It clips its overflow but is still a
+  real scroll container with no scrollbar, so focusing a marker button outside
+  the view would have the browser scroll the whole map's contents under the
+  clip with nothing to scroll them back. `map-stage.ts` undoes any scroll of
+  itself. (Focus still does not *pan* to an off-view marker — a known gap, and
+  a larger change.)
 - **A photo page's prev/next follows the filters.** `photo-nav.ts` recomputes
   index, prev, next and total client-side when filter parameters are present;
   the prerendered per-sort navs remain the no-JS path.

@@ -43,14 +43,43 @@ runProbe('placement', async (page, report) => {
     const stage = await stageBox(page);
     const target = targetOf(stage);
 
-    // The legend is an overlay in the stage's top-left and it swallows
-    // pointer events, so a marker underneath it cannot be hovered at all --
-    // reachable only by panning it out. Aim just clear of the legend rather
-    // than pretending that corner is usable.
+    // The top-left target lands under the legend on purpose. The legend is
+    // pointer-events-none, so a pin panned beneath it stays hoverable; if
+    // that ever regresses, this corner is the check that notices.
     const legend = await page.locator('[data-map-legend]').boundingBox();
     if (target.x < legend.x + legend.width && target.y < legend.y + legend.height) {
-      report.note(`${name}: shifted below the legend, which occludes that corner`);
-      target.y = legend.y + legend.height + INSET;
+      report.note(`${name}: this marker lands underneath the legend`);
+      report.check(
+        `${name}: the legend does not swallow pointer events`,
+        (await page.evaluate(() => getComputedStyle(document.querySelector('[data-map-legend]')).pointerEvents)) ===
+          'none'
+      );
+    }
+
+    // The zoom and expand buttons sit in the opposite corner and, unlike the
+    // legend, have to keep taking pointer events — so a marker panned under
+    // them really is unreachable until you pan it out, the way it is on any
+    // map with overlay controls. Aim clear of them rather than asserting a
+    // corner that cannot work.
+    const controls = await page.evaluate(() => {
+      const boxes = [...document.querySelectorAll('[data-compendium-map] [data-map-action]')].map((el) =>
+        el.getBoundingClientRect()
+      );
+      return {
+        transparentWrapper:
+          getComputedStyle(document.querySelector('[data-map-action="expand"]').parentElement).pointerEvents === 'none',
+        x: Math.min(...boxes.map((box) => box.left)),
+        y: Math.min(...boxes.map((box) => box.top)),
+      };
+    });
+    if (target.x > controls.x - INSET && target.y > controls.y - INSET) {
+      report.note(`${name}: shifted clear of the zoom controls, which must stay clickable`);
+      report.check(
+        `${name}: the controls' wrapper does not swallow pointer events`,
+        controls.transparentWrapper,
+        'only the buttons themselves should take the pointer'
+      );
+      target.x = controls.x - INSET;
     }
 
     const marker = await busiestMarker(page);
@@ -58,8 +87,13 @@ runProbe('placement', async (page, report) => {
     await panBy(page, target.x - (box.x + box.width / 2), target.y - (box.y + box.height / 2));
 
     // The pan rebuilt every marker, so re-find it and hover where it landed.
+    // Moved with the raw mouse rather than locator.hover(): hover() first
+    // tries to scroll the element into view, and the stage now undoes any
+    // scroll of itself, so the two would fight. A raw move is also what a
+    // hand does.
     const moved = await busiestMarker(page);
-    await moved.hover();
+    const movedBox = await moved.boundingBox();
+    await page.mouse.move(movedBox.x + movedBox.width / 2, movedBox.y + movedBox.height / 2);
     await page.waitForTimeout(250);
 
     if (await popupHidden(page)) {
@@ -112,4 +146,22 @@ runProbe('placement', async (page, report) => {
       );
     }
   }
+
+  // The map pans; it never scrolls. Checked after the loop above, because the
+  // stage only has anything to scroll once markers have been panned outside
+  // its box — before that, setting scrollTop is a no-op and would pass for
+  // the wrong reason.
+  const scrolled = await page.evaluate(async () => {
+    const stageEl = document.querySelector('[data-compendium-map] [data-map-stage]');
+    stageEl.scrollTop = 120;
+    stageEl.scrollLeft = 80;
+    const asked = { left: stageEl.scrollLeft, top: stageEl.scrollTop };
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    return { asked, settled: { left: stageEl.scrollLeft, top: stageEl.scrollTop } };
+  });
+  report.check(
+    'the stage refuses to stay scrolled',
+    scrolled.settled.left === 0 && scrolled.settled.top === 0,
+    `asked ${JSON.stringify(scrolled.asked)} -> settled ${JSON.stringify(scrolled.settled)}`
+  );
 });
