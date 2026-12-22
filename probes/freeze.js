@@ -15,6 +15,7 @@ runProbe('freeze', async (page, report) => {
   const marker = await busiestMarker(page);
   const members = await marker.evaluate((el) => (el.dataset.markerSlugs || '').split(',').length);
   report.note(`target marker holds ${members} photo(s)`);
+  const CAP = 4;
 
   report.check('popup starts closed', (await popupHidden(page)) === true);
 
@@ -58,6 +59,24 @@ runProbe('freeze', async (page, report) => {
       `(${Math.round(popupBox.x)}, ${Math.round(popupBox.y)}) ${Math.round(popupBox.width)}x${Math.round(popupBox.height)}`
   );
 
+  // The mini-grid is capped, because the stage clips what it cannot fit and
+  // says nothing about it. The count line has to own up to the subset.
+  const shown = await page.evaluate(() => document.querySelectorAll('[data-popup-grid] > li').length);
+  report.check('the mini-grid holds at most a popup-full', shown <= CAP, `${shown} cards`);
+  const countText = await page.evaluate(() => document.querySelector('[data-popup-count]').textContent);
+  report.check(
+    'the count line admits how many are not shown',
+    members > CAP ? countText === `Showing ${CAP} of ${members} photos here` : countText === `${members} photos here`,
+    countText
+  );
+  const popupHeight = (await page.locator('[data-map-popup]').boundingBox()).height;
+  const stageHeight = (await page.locator('[data-compendium-map] [data-map-stage]').boundingBox()).height;
+  report.check(
+    'the popup is shorter than the stage that clips it',
+    popupHeight <= stageHeight,
+    `${Math.round(popupHeight)}px in ${Math.round(stageHeight)}px`
+  );
+
   await marker.click();
   await page.waitForTimeout(350);
   report.check('the click reaches the marker, not an ancestor', (await clicksSoFar(page)).some((click) => click.inMarker));
@@ -74,11 +93,21 @@ runProbe('freeze', async (page, report) => {
 
   await page.click('[data-popup-action="close"]');
   await page.waitForTimeout(250);
-  report.check('the close button closes it', (await popupHidden(page)) === true);
+  // Checked before the pointer moves, because only close() clears this: a
+  // pointer leaving a frozen popup is specifically the thing that does not.
   report.check(
-    'closing clears the frozen mark',
+    'the close button unfreezes it',
     await page.evaluate(() => !document.querySelector('[data-map-popup]').hasAttribute('data-frozen'))
   );
+
+  // Then step off the map. Clicking the x leaves the pointer wherever the x
+  // was, which on a busy map can be over another marker -- and that marker
+  // hover-opening its own place card is correct behavior, not a leak. Asking
+  // "is anything open" while the pointer is still on the map asks the wrong
+  // question.
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(250);
+  report.check('the popup is closed once the pointer is off the map', (await popupHidden(page)) === true);
 
   // The cards the popup borrowed must be back in the grid — the invariant the
   // happy-dom suite tests, re-checked here against a real render.

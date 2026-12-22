@@ -4,6 +4,7 @@
 // `adopt`/`release` so this module never touches the thumbnail grid itself.
 
 import type { Cluster } from '../lib/map-clusters';
+import { placePopup } from '../lib/map-popup-layout';
 import type { MarkerSelection } from './compendium-map';
 
 /** Stage pixels: half the diameter of the largest marker (a full count pin,
@@ -22,6 +23,22 @@ const POPUP_GAP = 8;
  * clickable even once the popup is frozen open.
  */
 const POPUP_OFFSET = MAX_MARKER_RADIUS + POPUP_GAP;
+
+/**
+ * How many cards the mini-grid borrows, however many photos the pin holds.
+ *
+ * The stage is 28rem (448px) tall and clips its overflow, and a row of the
+ * two-column grid is ~153px of real `PhotoCard`, so three rows is already
+ * taller than the stage: the fourth photo onward would be cut away with no
+ * scrollbar and nothing to say it had been. A place card is a glance, not a
+ * gallery — and the rest of the pin's photos are already one labelled click
+ * away through the header's "Zoom in to separate" / "Fan out", which fans the
+ * members into pins of their own.
+ *
+ * The cards shown are the first by the active sort, since `update()` hands
+ * the map its photos already sorted.
+ */
+const POPUP_GRID_CAP = 4;
 
 export interface MapPopupOptions {
   /** Moves the named cards into the popup grid; owned by compendium-client.ts. */
@@ -53,17 +70,23 @@ export interface MapPopup {
  * happens to be open.
  */
 export function createMapPopup(root: HTMLElement, options: MapPopupOptions): MapPopup | null {
+  // The stage is the popup's positioning context *and* its clipping
+  // rectangle, so without it there is no way to keep a popup on screen —
+  // which makes it as much a dependency of this module as the popup's own
+  // children below.
+  const stageEl = root.querySelector<HTMLElement>('[data-map-stage]');
   const popupEl = root.querySelector<HTMLElement>('[data-map-popup]');
   const labelEl = popupEl?.querySelector<HTMLElement>('[data-popup-label]');
   const countEl = popupEl?.querySelector<HTMLElement>('[data-popup-count]');
   const gridEl = popupEl?.querySelector<HTMLElement>('[data-popup-grid]');
   const closeButton = popupEl?.querySelector<HTMLButtonElement>('[data-popup-action="close"]');
   const splitButton = popupEl?.querySelector<HTMLButtonElement>('[data-popup-action="split"]');
-  if (!popupEl || !labelEl || !countEl || !gridEl || !closeButton || !splitButton) return null;
+  if (!stageEl || !popupEl || !labelEl || !countEl || !gridEl || !closeButton || !splitButton) return null;
 
   const listeners = new AbortController();
   const { signal } = listeners;
 
+  let anchor: { x: number; y: number } | null = null;
   let cluster: Cluster | null = null;
   let frozen = false;
 
@@ -74,6 +97,7 @@ export function createMapPopup(root: HTMLElement, options: MapPopupOptions): Map
 
   const close = (): void => {
     options.release();
+    anchor = null;
     cluster = null;
     frozen = false;
     popupEl.style.pointerEvents = 'none';
@@ -81,14 +105,39 @@ export function createMapPopup(root: HTMLElement, options: MapPopupOptions): Map
     popupEl.hidden = true;
   };
 
+  // Placement reads the popup's own box, which exists only once the popup is
+  // visible and filled, so every path positions it *last*. Nothing paints
+  // between filling and placing inside one synchronous call.
+  const place = (at: { x: number; y: number }): void => {
+    anchor = at;
+    const { left, top } = placePopup({
+      anchor: at,
+      offset: POPUP_OFFSET,
+      popup: { height: popupEl.offsetHeight, width: popupEl.offsetWidth },
+      stage: { height: stageEl.clientHeight, width: stageEl.clientWidth },
+    });
+    popupEl.style.left = `${left}px`;
+    popupEl.style.top = `${top}px`;
+  };
+
+  // The popup's height is not knowable at the moment it opens: the cards it
+  // borrows carry images that have not downloaded yet, so the box grows under
+  // it a beat later — by ~110px for a full mini-grid, against a stage with
+  // only ~20px of slack. One measurement is therefore always a guess, and
+  // re-placing on every size change is the only version that is not. Moving
+  // the popup changes its position, never its size, so this cannot recur.
+  const sizeWatcher = new ResizeObserver(() => {
+    if (!popupEl.hidden && anchor) place(anchor);
+  });
+  sizeWatcher.observe(popupEl);
+
   const show = (selection: MarkerSelection, label: string): void => {
     // Hovering across markers of the same cluster (a pin and its own fanned
     // leaf, or redundant pointerenter/leave pairs) would otherwise release
     // and re-adopt the same cards on every call. Reposition in place instead.
     if (!popupEl.hidden && cluster && sameSlugs(cluster.slugs, selection.cluster.slugs)) {
       cluster = selection.cluster;
-      popupEl.style.left = `${selection.anchor.x + POPUP_OFFSET}px`;
-      popupEl.style.top = `${selection.anchor.y + POPUP_OFFSET}px`;
+      place(selection.anchor);
       return;
     }
 
@@ -97,17 +146,22 @@ export function createMapPopup(root: HTMLElement, options: MapPopupOptions): Map
 
     labelEl.textContent = label;
     const count = selection.cluster.slugs.length;
-    countEl.textContent = `${count} photo${count === 1 ? '' : 's'} here`;
+    // `cluster` keeps every slug — the header's zoom/fan action works on the
+    // whole cluster — but only a popup-full is borrowed and shown.
+    const shown = selection.cluster.slugs.slice(0, POPUP_GRID_CAP);
+    countEl.textContent =
+      shown.length < count
+        ? `Showing ${shown.length} of ${count} photos here`
+        : `${count} photo${count === 1 ? '' : 's'} here`;
 
-    popupEl.style.left = `${selection.anchor.x + POPUP_OFFSET}px`;
-    popupEl.style.top = `${selection.anchor.y + POPUP_OFFSET}px`;
     popupEl.style.pointerEvents = 'none';
 
     splitButton.hidden = count <= 1;
     splitButton.textContent = selection.cluster.splittable ? 'Zoom in to separate' : 'Fan out';
 
-    options.adopt(selection.cluster.slugs, gridEl);
+    options.adopt(shown, gridEl);
     popupEl.hidden = false;
+    place(selection.anchor);
   };
 
   closeButton.addEventListener('click', close, { signal });
@@ -130,7 +184,10 @@ export function createMapPopup(root: HTMLElement, options: MapPopupOptions): Map
 
   return {
     close,
-    destroy: () => listeners.abort(),
+    destroy: () => {
+      listeners.abort();
+      sizeWatcher.disconnect();
+    },
     // `data-frozen` is the visual half of the same state `pointerEvents`
     // carries: pinned open, and interactive. CompendiumMap.astro styles it.
     freeze: () => {

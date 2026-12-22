@@ -8,6 +8,7 @@
     "probe:freeze": "node freeze.js",
     "probe:jiggle": "node jiggle.js",
     "probe:pan": "node pan.js",
+    "probe:placement": "node placement.js",
     "probe:style": "node style.js"
   },
   "devDependencies": {

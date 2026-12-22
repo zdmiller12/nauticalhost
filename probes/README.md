@@ -45,6 +45,7 @@ playwright` can run these with nothing installed.
 |---|---|
 | `jiggle.js` | A press that drifts 0/1/2 px still clicks the marker and leaves it alive; a 5 px drag does not also click |
 | `freeze.js` | Hover opens the place card, a click freezes it, the pointer leaving does not take it away, the popup clears its own marker, and borrowed cards go back |
+| `placement.js` | A popup stays inside the stage from every corner — the stage is `overflow-hidden`, so a popup placed past an edge is simply gone |
 | `pan.js` | Dragging pans both the Compendium map and the photo mini-map (they share `map-stage.ts`) |
 | `style.js` | Computed presentation: marker cursor, stage cursor, and a frozen popup looking different from a hovered one |
 
@@ -71,9 +72,28 @@ one-line edits, and each is caught:
 | Pan starts on any movement | `distance(point, origin) > 0` in `map-stage.ts` | `jiggle.js` — 1 px and 2 px fail, **0 px still passes** |
 | Capture on every pointerdown | `stageEl.setPointerCapture(event.pointerId)` in the `pointerdown` handler | `jiggle.js` and `freeze.js` — "the click reaches the marker, not an ancestor" |
 | Popup on the marker's centre | `POPUP_OFFSET = 0` in `map-popup.ts` | `freeze.js` — "placed clear of its own marker" only; the `elementFromPoint` check passes, because an unfrozen popup is `pointer-events: none` and hit-testing skips it |
+| Placement checking only the far edge | drop `value >= 0` from `fits` in `map-popup-layout.ts` | `placement.js` — all four corners |
+| Trusting the first measurement | drop the `ResizeObserver` re-place in `map-popup.ts` | `placement.js` — all four corners (the popup grows ~110px when its images land) |
 
 The two "still passes" notes in that table are the point of writing it down:
 both are checks that look like they cover the bug and don't.
+
+## Two traps this probe suite has already walked into
+
+Worth knowing before trusting a measurement here:
+
+- **The driver can scroll an `overflow-hidden` stage.** Hovering a marker
+  whose box pokes past the stage edge makes Playwright scroll the stage to
+  reveal it — no scrollbar exists, but it is still programmatically
+  scrollable. Every viewport-relative measurement then shifts underneath you
+  while the popup is placed perfectly. `placement.js` measures in the stage's
+  own layout coordinates (`offsetLeft`/`offsetTop` against
+  `clientWidth`/`clientHeight`) and resets the scroll, for exactly this.
+- **Clicking the × leaves the pointer where the × was.** On a busy map that
+  can be over another marker, which then hover-opens its own place card —
+  correct behavior that reads as "the popup did not close". Check the frozen
+  flag *before* moving, then step off the map before asking whether anything
+  is open.
 
 ## Adding one
 

@@ -5,7 +5,7 @@
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 
-const PROBES = ['jiggle.js', 'freeze.js', 'pan.js', 'style.js'];
+const PROBES = ['jiggle.js', 'freeze.js', 'placement.js', 'pan.js', 'style.js'];
 
 let worst = 0;
 const outcomes = [];

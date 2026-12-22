@@ -243,6 +243,18 @@ encode/decode pair, so "what does *next* mean right now" has one answer.
   grid and returned on close (`adopt`/`release` in `compendium-client.ts`, which
   owns the grid). So in Map view the grid's cards stay in the DOM, hidden rather
   than removed, and the popup inherits future card changes for free.
+- **A place card is a glance, not a gallery.** The mini-grid shows at most
+  `POPUP_GRID_CAP` (4) cards and says "Showing 4 of 15 photos here" when a pin
+  holds more; the stage is 28rem and clips what it cannot fit, so a fifth card
+  would be cut away unseen. The rest are one labelled click away — "Fan out"
+  for a pin that can never separate, "Zoom in to separate" for one that can.
+  15 photos share a single rounded coordinate today, so this is the normal
+  case, not an edge one.
+- **The popup is placed against the stage's edges, and re-placed when it
+  grows.** It flips to the near side of its marker rather than overrunning the
+  stage, and since the borrowed cards' images arrive after the popup opens
+  (~110px of growth against ~20px of slack), a `ResizeObserver` re-places it
+  instead of trusting the first measurement.
 - **A photo page's prev/next follows the filters.** `photo-nav.ts` recomputes
   index, prev, next and total client-side when filter parameters are present;
   the prerendered per-sort navs remain the no-JS path.
