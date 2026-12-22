@@ -1,0 +1,31 @@
+---
+/**
+ * The tier scale, explained once.
+ *
+ * Three places name a tier -- the Compendium's filter dropdown, a photo page's
+ * Details list, and the About page's Tiers section -- and the first two reach
+ * it through `TierHelp`, which is this content inside a `?` popover. Keeping
+ * the prose here rather than in `TierHelp` is what lets the About page state
+ * the scale inline, at length, without a second copy of the wording to keep in
+ * step.
+ *
+ * The rows carry their tier dot as well as the letter, which makes the same
+ * block double as a colour legend for the ramp in `tier-color.ts`.
+ */
+import { TIERS } from '../lib/photo-sort';
+import { TIER_DOT_CLASS } from '../lib/tier-color';
+import { TIER_MEANING } from '../lib/tier-meaning';
+---
+<p>Tiers rank photo quality within the Compendium.</p>
+<ul class="mt-2 space-y-1">
+  {TIERS.map((tier) => (
+    <li class="flex items-center gap-2">
+      <span class={`size-2 shrink-0 rounded-full ${TIER_DOT_CLASS[tier]}`} aria-hidden="true"></span>
+      <span><span class="font-semibold">{tier}</span> &mdash; {TIER_MEANING[tier]}</span>
+    </li>
+  ))}
+</ul>
+<p class="mt-3 text-ink-muted">
+  A, B, C, D and F are the American letter grades &mdash; a sequence that skips E. That
+  free letter is what "empty" uses: a photo at E has no tier rather than a bad one.
+</p>
