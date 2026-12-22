@@ -207,6 +207,49 @@ propagation on the way back up.
   principled way to pick which side wins, so none does.
 - **Same corners** behaves the same way for vertex joins.
 
+## Compendium browsing
+
+`/compendium` crosses two dimensions: a **View** (Thumbnails or Map) and the key
+it is browsed by (Date or Tier) — one select, labelled "Sort by" in Thumbnails
+and "Color by" in Map, since nothing is ordered on a map. Filters apply to both
+views, and everything shows by default.
+
+All browse state travels in the URL, defaults omitted, so any view is a
+shareable link:
+
+| Parameter | Values | Default (omitted) |
+|---|---|---|
+| `view` | `thumbnails` \| `map` | `thumbnails` |
+| `sort` | `date` \| `tier` | `date` |
+| `from` / `to` | `YYYY-MM-DD`, inclusive | collection bounds |
+| `tiers` | comma-separated subset of `S,A,B,C,D,E,F` | all tiers |
+
+`parseBrowseState` / `browseQuery` (`src/lib/photo-browse.ts`) are the only
+encode/decode pair, so "what does *next* mean right now" has one answer.
+
+- **The control bar** (`BrowseControls.astro`) is identical in both views. The
+  date inputs are native, bounded to the collection's real capture span; beneath
+  the bar a live count reads `N of M photos`, plus a second line in Map view
+  counting photos with no location (3 of 58 today carry no coordinates).
+- **Pins are places, not photos**, and cluster within ~44 px. A cluster can be
+  opened by zooming only when its members hold ≥2 distinct coordinates *and* the
+  zoom is under `MAX_ZOOM`; otherwise the popup offers **Fan out**, which fans
+  the members onto leader lines. Without that, the collection's 7-photo
+  single-coordinate cluster would be unopenable at any zoom.
+- **A marker click never zooms** — it freezes the popup open. Hover opens it
+  unfrozen; `×`, Escape, or any map movement closes it. The cluster action lives
+  in the popup header as a labelled button, so it says what it will do.
+- **The popup shows the real `PhotoCard` nodes**, borrowed from the thumbnail
+  grid and returned on close (`adopt`/`release` in `compendium-client.ts`, which
+  owns the grid). So in Map view the grid's cards stay in the DOM, hidden rather
+  than removed, and the popup inherits future card changes for free.
+- **A photo page's prev/next follows the filters.** `photo-nav.ts` recomputes
+  index, prev, next and total client-side when filter parameters are present;
+  the prerendered per-sort navs remain the no-JS path.
+- **Privacy is unchanged by any of this.** Coordinates are published only
+  through `formatLocation`, rounded to `COORDINATE_DECIMALS` (~1 km), and
+  `MAX_ZOOM` stays capped so the map cannot out-zoom that rounding.
+
 ## Publishing a photo
 
 ```
@@ -308,6 +351,15 @@ Current state, so nobody has to rediscover it:
 - **Compendium "Sort by Camera":** `camera`/`lens` are on `photoSchema` and
   shown on each photo's detail page, but the sort picker still offers only
   `date` and `tier` (`SORT_KEYS` in `src/lib/photo-sort.ts`).
+- **Map pointer behavior needs a real browser.** `npm test` runs on happy-dom,
+  which implements no layout, no hit-testing and no pointer capture, so "the
+  wrong element received the pointer" cannot be expressed there — three such
+  bugs in the Compendium map once shipped with a green, 100%-coverage suite.
+  Marker clicks, the 3 px drag threshold and popup placement are covered by the
+  opt-in probes in `../probes/` (`cd probes && npm run probe` against a running
+  dev server) — a separate package, so nothing here depends on it. A probe must
+  *move* the pointer a pixel or two between press and release: a click that
+  never moves isn't a click a hand can make.
 - **EXIF `other` backfill:** photos published before the `other:` catch-all
   existed don't have it. Re-run `npm run publish-photo -- <image> <prefix>
   --only-yaml` per photo to append it.
