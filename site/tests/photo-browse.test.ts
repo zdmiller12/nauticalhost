@@ -7,6 +7,7 @@ import {
   isFiltered,
   parseBrowseState,
   parseViewKey,
+  tierSummary,
 } from '../src/lib/photo-browse';
 import type { BrowseState } from '../src/lib/photo-browse';
 import type { PhotoSummary } from '../src/lib/photo-sort';
@@ -51,6 +52,21 @@ describe('isFiltered', () => {
     expect(isFiltered({ ...DEFAULT_FILTER, from: '2026-01-01' })).toBe(true);
     expect(isFiltered({ ...DEFAULT_FILTER, to: '2026-01-01' })).toBe(true);
     expect(isFiltered({ ...DEFAULT_FILTER, tiers: ['S'] })).toBe(true);
+  });
+});
+
+describe('tierSummary', () => {
+  it('names the whole scale rather than listing it', () => {
+    expect(tierSummary(DEFAULT_FILTER.tiers)).toBe('All tiers');
+  });
+
+  it('says so when nothing is selected', () => {
+    expect(tierSummary([])).toBe('No tiers');
+  });
+
+  it('lists a partial selection in scale order, not click order', () => {
+    expect(tierSummary(['B', 'S'])).toBe('Tiers S, B');
+    expect(tierSummary(['C'])).toBe('Tier C');
   });
 });
 

@@ -40,6 +40,23 @@ const MAP_MARKUP = `
   </figure>
 `;
 
+// The tier dropdown, as `BrowseControls.astro` renders it: the checkboxes the
+// client reads, behind the summary it has to keep up to date.
+const TIER_MARKUP = `
+  <details data-popover data-tier-menu>
+    <summary><span data-summary-tiers>All tiers</span></summary>
+    <div>
+      <label><input type="checkbox" data-tier-filter value="S" checked /> S</label>
+      <label><input type="checkbox" data-tier-filter value="A" checked /> A</label>
+      <label><input type="checkbox" data-tier-filter value="B" checked /> B</label>
+      <label><input type="checkbox" data-tier-filter value="C" checked /> C</label>
+      <label><input type="checkbox" data-tier-filter value="D" checked /> D</label>
+      <label><input type="checkbox" data-tier-filter value="E" checked /> E</label>
+      <label><input type="checkbox" data-tier-filter value="F" checked /> F</label>
+    </div>
+  </details>
+`;
+
 const VIEW_MARKUP = `
   <details>
     <summary>
@@ -70,13 +87,7 @@ function renderMarkup(): void {
       <option value="date">Date</option>
       <option value="tier">Tier</option>
     </select>
-    <input type="checkbox" data-tier-filter value="S" checked />
-    <input type="checkbox" data-tier-filter value="A" checked />
-    <input type="checkbox" data-tier-filter value="B" checked />
-    <input type="checkbox" data-tier-filter value="C" checked />
-    <input type="checkbox" data-tier-filter value="D" checked />
-    <input type="checkbox" data-tier-filter value="E" checked />
-    <input type="checkbox" data-tier-filter value="F" checked />
+    ${TIER_MARKUP}
     <input type="date" id="filter-from" />
     <input type="date" id="filter-to" />
     <ul id="photo-grid">
@@ -348,13 +359,7 @@ describe('compendium-client filtering', () => {
         <option value="date">Date</option>
         <option value="tier">Tier</option>
       </select>
-      <input type="checkbox" data-tier-filter value="S" checked />
-      <input type="checkbox" data-tier-filter value="A" checked />
-      <input type="checkbox" data-tier-filter value="B" checked />
-      <input type="checkbox" data-tier-filter value="C" checked />
-      <input type="checkbox" data-tier-filter value="D" checked />
-      <input type="checkbox" data-tier-filter value="E" checked />
-      <input type="checkbox" data-tier-filter value="F" checked />
+    ${TIER_MARKUP}
       <input type="date" id="filter-from" />
       <input type="date" id="filter-to" />
       <ul id="photo-grid">
@@ -432,13 +437,7 @@ describe('view switching', () => {
       <script type="application/json" id="photo-data">${JSON.stringify(unlocatedPhotos)}</script>
       ${VIEW_MARKUP}
       <select id="sort-select"><option value="date">Date</option><option value="tier">Tier</option></select>
-      <input type="checkbox" data-tier-filter value="S" checked />
-      <input type="checkbox" data-tier-filter value="A" checked />
-      <input type="checkbox" data-tier-filter value="B" checked />
-      <input type="checkbox" data-tier-filter value="C" checked />
-      <input type="checkbox" data-tier-filter value="D" checked />
-      <input type="checkbox" data-tier-filter value="E" checked />
-      <input type="checkbox" data-tier-filter value="F" checked />
+    ${TIER_MARKUP}
       <input type="date" id="filter-from" />
       <input type="date" id="filter-to" />
       <ul id="photo-grid">
@@ -491,6 +490,12 @@ describe('view switching', () => {
     document.querySelector('[data-summary-sort]')!.remove();
     await expect(loadModule()).resolves.toBeUndefined();
   });
+
+  it('does nothing when the tier dropdown summary is missing', async () => {
+    renderMarkup();
+    document.querySelector('[data-summary-tiers]')!.remove();
+    await expect(loadModule()).resolves.toBeUndefined();
+  });
 });
 
 describe('the collapsible summary', () => {
@@ -518,6 +523,18 @@ describe('the collapsible summary', () => {
     expect(document.querySelector('[data-summary-sort]')!.textContent).toBe('Date');
     chooseSort('tier');
     expect(document.querySelector('[data-summary-sort]')!.textContent).toBe('Tier');
+  });
+
+  it('reports the tier selection on the closed dropdown', async () => {
+    await mount();
+    const summary = (): string => document.querySelector('[data-summary-tiers]')!.textContent!;
+    expect(summary()).toBe('All tiers');
+
+    toggleTier('E');
+    expect(summary()).toBe('Tiers S, A, B, C, D, F');
+
+    for (const tier of ['S', 'A', 'B', 'C', 'D', 'F']) toggleTier(tier);
+    expect(summary()).toBe('No tiers');
   });
 
   it('keeps the count inside the summary up to date', async () => {
@@ -584,13 +601,7 @@ describe('the map popup', () => {
       <script type="application/json" id="photo-data">${JSON.stringify(splitPhotos)}</script>
       ${VIEW_MARKUP}
       <select id="sort-select"><option value="date">Date</option><option value="tier">Tier</option></select>
-      <input type="checkbox" data-tier-filter value="S" checked />
-      <input type="checkbox" data-tier-filter value="A" checked />
-      <input type="checkbox" data-tier-filter value="B" checked />
-      <input type="checkbox" data-tier-filter value="C" checked />
-      <input type="checkbox" data-tier-filter value="D" checked />
-      <input type="checkbox" data-tier-filter value="E" checked />
-      <input type="checkbox" data-tier-filter value="F" checked />
+    ${TIER_MARKUP}
       <input type="date" id="filter-from" />
       <input type="date" id="filter-to" />
       <ul id="photo-grid">

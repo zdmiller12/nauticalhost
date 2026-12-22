@@ -7,7 +7,7 @@ function render(): void {
   // Static markup written here in the test, never anything from outside it.
   document.body.innerHTML = `
     <main>
-      <details data-help-tip id="first">
+      <details data-popover id="first">
         <summary>?</summary>
         <div>
           <button type="button" data-help-close id="first-x">✕</button>
@@ -15,9 +15,13 @@ function render(): void {
           <button type="button" data-help-close id="first-close">Close</button>
         </div>
       </details>
-      <details data-help-tip id="second">
+      <details data-popover id="second">
         <summary>?</summary>
         <div><button type="button" data-help-close id="second-x">✕</button></div>
+      </details>
+      <details data-popover id="menu">
+        <summary>All tiers</summary>
+        <div><label><input type="checkbox" id="menu-box" /> S</label></div>
       </details>
       <button type="button" id="outside">Something else</button>
     </main>
@@ -73,6 +77,17 @@ describe('initHelpTips', () => {
     );
     expect(tip('first').open).toBe(false);
     expect(tip('second').open).toBe(true);
+  });
+
+  it('dismisses a popover that carries no close controls', () => {
+    // The tier dropdown's shape: a `<details>` of checkboxes with no ✕ and no
+    // Close link. Ticking a box must not shut the menu you are still using.
+    tip('menu').open = true;
+    press('menu-box');
+    expect(tip('menu').open).toBe(true);
+
+    press('outside');
+    expect(tip('menu').open).toBe(false);
   });
 
   it('closes every popover on Escape', () => {

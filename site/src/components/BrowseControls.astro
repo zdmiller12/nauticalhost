@@ -2,7 +2,7 @@
 import TierHelp from './TierHelp.astro';
 import { SORT_KEYS, SORT_LABELS, TIERS } from '../lib/photo-sort';
 import { TIER_DOT_CLASS } from '../lib/tier-color';
-import { VIEW_KEYS, VIEW_LABELS } from '../lib/photo-browse';
+import { VIEW_KEYS, VIEW_LABELS, tierSummary } from '../lib/photo-browse';
 
 interface Props {
   earliest: string;
@@ -49,15 +49,32 @@ const groupLabelClass = 'text-xs font-semibold uppercase tracking-wider text-ink
 
       <fieldset>
         <legend class={groupLabelClass}>Tiers<TierHelp /></legend>
-        <div class="mt-1.5 flex flex-wrap gap-x-3 gap-y-1.5">
-          {TIERS.map((tier) => (
-            <label class="flex items-center gap-1.5">
-              <input type="checkbox" data-tier-filter value={tier} checked class="accent-clay" />
-              <span class={`h-2 w-2 rounded-full ${TIER_DOT_CLASS[tier]}`}></span>
-              {tier}
-            </label>
-          ))}
-        </div>
+        {/*
+          A dropdown of checkboxes rather than a `<select multiple>`: the native
+          multi-select needs ctrl-click to deselect and has no room for a tier's
+          colour dot. The checkboxes themselves are unchanged, which is what
+          keeps `compendium-client.ts` reading `[data-tier-filter]` and the
+          `?tiers=` round-trip exactly as they were.
+
+          `data-popover` opts it into the outside-click and Escape dismissal in
+          `src/lib/help-tip.ts`; the script that wires those is already on this
+          page, loaded by the `TierHelp` above.
+        */}
+        <details data-popover data-tier-menu class="relative mt-1.5 inline-block">
+          <summary class={`${fieldClass} flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden`}>
+            <span data-summary-tiers>{tierSummary([...TIERS])}</span>
+            <span aria-hidden="true" class="text-ink-muted">&#9662;</span>
+          </summary>
+          <div class="absolute left-0 top-full z-20 mt-1 w-40 rounded border border-line bg-paper p-2 shadow-lg">
+            {TIERS.map((tier) => (
+              <label class="flex items-center gap-1.5 px-1 py-0.5">
+                <input type="checkbox" data-tier-filter value={tier} checked class="accent-clay" />
+                <span class={`h-2 w-2 rounded-full ${TIER_DOT_CLASS[tier]}`}></span>
+                {tier}
+              </label>
+            ))}
+          </div>
+        </details>
       </fieldset>
 
       <fieldset>

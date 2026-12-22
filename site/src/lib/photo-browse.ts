@@ -51,6 +51,22 @@ export function isFiltered(filter: BrowseFilter): boolean {
   return filter.from !== null || filter.to !== null || filter.tiers.length !== TIERS.length;
 }
 
+/**
+ * What the tier dropdown's summary reads when it is closed.
+ *
+ * The closed control has to report its own state, because collapsing it is
+ * only free if nothing is hidden by the collapse. A full selection is named
+ * rather than listed -- "All tiers" says the same thing as "S, A, B, C, D, E,
+ * F" and says it in a glance -- and a partial one is re-ordered into scale
+ * order, so the label does not depend on which box was ticked first.
+ */
+export function tierSummary(tiers: Tier[]): string {
+  if (tiers.length === TIERS.length) return 'All tiers';
+  if (tiers.length === 0) return 'No tiers';
+  const chosen = new Set<string>(tiers);
+  return `${tiers.length === 1 ? 'Tier' : 'Tiers'} ${TIERS.filter((tier) => chosen.has(tier)).join(', ')}`;
+}
+
 export function filterPhotos<T extends PhotoSummary>(photos: T[], filter: BrowseFilter): T[] {
   const tiers = new Set(filter.tiers);
   return photos.filter((photo) => {
