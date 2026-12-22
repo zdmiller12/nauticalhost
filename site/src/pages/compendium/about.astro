@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import TierScale from '../../components/TierScale.astro';
 
 const linkClass = 'text-clay hover:underline hover:underline-offset-4';
 ---
@@ -14,9 +15,15 @@ const linkClass = 'text-clay hover:underline hover:underline-offset-4';
 
   <section class="mt-12">
     <h2 class="text-xl font-semibold">Identifications</h2>
+    {/*
+      `{' '}` before a link that starts a line, here and below: Astro drops the
+      newline between a text node and the element after it, so the source read
+      "posted to" / "<a>iNaturalist</a>" on two lines and the page rendered
+      "posted toiNaturalist". An explicit space is not whitespace, so it stays.
+    */}
     <p class="mt-4 text-ink-muted">
       Organisms are identified to the most specific level I can stand behind.
-      Where possible, the photo is also posted to
+      Where possible, the photo is also posted to{' '}
       <a href="https://www.inaturalist.org" class={linkClass}>iNaturalist</a>,
       where other naturalists can review the identification.
     </p>
@@ -47,6 +54,24 @@ const linkClass = 'text-clay hover:underline hover:underline-offset-4';
         cultivar in the notes.
       </li>
     </ul>
+  </section>
+
+  <section class="mt-12">
+    <h2 class="text-xl font-semibold">Tiers</h2>
+    <p class="mt-4 text-ink-muted">
+      Every photo carries a tier, which is the Compendium's one editorial
+      judgement: how good the photograph is, independent of what it shows. The
+      same scale drives the <a href="/compendium" class={linkClass}>Tiers filter</a>{' '}
+      and the colour of every dot on the map.
+    </p>
+    {/*
+      The same block the `?` next to that filter opens, rendered inline here.
+      The About page is where a reader comes to be told at length, so the
+      explanation should not be hiding behind a marker they have to find.
+    */}
+    <div class="mt-4 text-ink-muted">
+      <TierScale />
+    </div>
   </section>
 
   <section class="mt-12">

@@ -16,6 +16,14 @@ const { title, description = 'Zack Miller — engineer, builder.' } = Astro.prop
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
+    {/*
+      The vector first: the wheel has eight handles and a hollow rim, and a
+      browser that takes the SVG renders them at whatever size the tab is
+      rather than resampling a 32px bitmap. The PNG stays as the fallback for
+      one that does not. Both are generated from `WHEEL` by
+      `npm run generate-favicon` — see `src/lib/logo/favicon.ts`.
+    */}
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <title>{title} · Zack Miller</title>
     <script is:inline>

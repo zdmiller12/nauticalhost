@@ -9,12 +9,12 @@ async function loadEntry(): Promise<void> {
   await import('../src/scripts/help-tips');
 }
 
-const tip = (): HTMLDetailsElement => document.querySelector('[data-help-tip]')!;
+const tip = (): HTMLDetailsElement => document.querySelector('[data-popover]')!;
 
 describe('help-tips entry script', () => {
   beforeEach(() => {
     document.body.innerHTML = `
-      <details data-help-tip open>
+      <details data-popover open>
         <summary>?</summary>
         <div><button type="button" data-help-close>Close</button></div>
       </details>

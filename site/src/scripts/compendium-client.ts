@@ -4,6 +4,7 @@ import {
   filterPhotos,
   parseBrowseState,
   parseViewKey,
+  tierSummary,
   VIEW_LABELS,
   type BrowsePhoto,
   type BrowseState,
@@ -24,6 +25,7 @@ const unlocatedEl = document.getElementById('browse-unlocated');
 const viewInputs = Array.from(document.querySelectorAll<HTMLInputElement>('[data-view-option]'));
 const summaryViewEl = document.querySelector<HTMLElement>('[data-summary-view]');
 const summarySortEl = document.querySelector<HTMLElement>('[data-summary-sort]');
+const summaryTiersEl = document.querySelector<HTMLElement>('[data-summary-tiers]');
 
 if (
   dataEl &&
@@ -37,7 +39,8 @@ if (
   unlocatedEl &&
   viewInputs.length > 0 &&
   summaryViewEl &&
-  summarySortEl
+  summarySortEl &&
+  summaryTiersEl
 ) {
   const photos: BrowsePhoto[] = JSON.parse(dataEl.textContent || '[]');
   const tierBoxes = Array.from(document.querySelectorAll<HTMLInputElement>('[data-tier-filter]'));
@@ -185,6 +188,9 @@ if (
     countEl.textContent = `${matching.length} of ${photos.length} photos`;
     summaryViewEl.textContent = VIEW_LABELS[state.view];
     summarySortEl.textContent = SORT_LABELS[state.sort];
+    // The tier dropdown's own closed state, so collapsing it costs no
+    // information either -- the same bargain the Browse summary strikes.
+    summaryTiersEl.textContent = tierSummary(state.filter.tiers);
 
     gridEl.hidden = state.view === 'map';
     mapEl.hidden = state.view !== 'map';

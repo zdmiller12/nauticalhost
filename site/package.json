@@ -9,6 +9,7 @@
     "astro": "astro",
     "build": "astro build",
     "dev": "astro dev",
+    "generate-favicon": "tsx scripts/generate-favicon.ts",
     "preview": "astro preview",
     "publish-photo": "tsx scripts/publish-photo.ts",
     "publish-photo-csv": "tsx scripts/publish-photo-csv.ts",
