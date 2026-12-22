@@ -170,6 +170,36 @@ describe('createMapPopup', () => {
     expect(el('[data-map-popup]').style.pointerEvents).toBe('none');
   });
 
+  // `data-frozen` is what CompendiumMap.astro styles, so a hovering popup and
+  // a pinned one are visually distinguishable. It must track `isFrozen()`
+  // exactly — a stale attribute would claim the popup is pinned when the next
+  // pointer move will dismiss it.
+  it('carries no frozen marker while it is only following the pointer', () => {
+    const map = mount();
+    map.show(selection(['a'], false), 'anywhere');
+    expect(el('[data-map-popup]').hasAttribute('data-frozen')).toBe(false);
+  });
+
+  it('marks itself frozen for styling once pinned', () => {
+    const map = mount();
+    map.show(selection(['a'], false), 'anywhere');
+    map.freeze();
+    expect(el('[data-map-popup]').hasAttribute('data-frozen')).toBe(true);
+  });
+
+  it('drops the frozen marker on close, and on a show() for a different pin', () => {
+    const map = mount();
+    map.show(selection(['a'], false), 'first');
+    map.freeze();
+    map.close();
+    expect(el('[data-map-popup]').hasAttribute('data-frozen')).toBe(false);
+
+    map.show(selection(['a'], false), 'first');
+    map.freeze();
+    map.show(selection(['b'], false), 'second');
+    expect(el('[data-map-popup]').hasAttribute('data-frozen')).toBe(false);
+  });
+
   it('releases its listeners on destroy', () => {
     const map = mount();
     map.destroy();

@@ -19,8 +19,11 @@ const PIN_SIZE = 28;
 /** Stage pixels: a fanned leaf's diameter, matching a single pin. */
 const LEAF_SIZE = 24;
 
+// `cursor-pointer` is explicit, not inherited: the stage under these markers
+// sets `cursor-grab`, and a button's own default cursor is an arrow, so
+// without this a count pin looks like part of the draggable surface.
 const MARKER_STYLE =
-  'absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white text-[10px] font-semibold text-white shadow-md';
+  'absolute flex -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 border-white text-[10px] font-semibold text-white shadow-md';
 
 export interface MarkerSelection {
   /** Stage pixels, so the popup can place itself beside the marker. */

@@ -77,6 +77,7 @@ export function createMapPopup(root: HTMLElement, options: MapPopupOptions): Map
     cluster = null;
     frozen = false;
     popupEl.style.pointerEvents = 'none';
+    delete popupEl.dataset.frozen;
     popupEl.hidden = true;
   };
 
@@ -130,9 +131,12 @@ export function createMapPopup(root: HTMLElement, options: MapPopupOptions): Map
   return {
     close,
     destroy: () => listeners.abort(),
+    // `data-frozen` is the visual half of the same state `pointerEvents`
+    // carries: pinned open, and interactive. CompendiumMap.astro styles it.
     freeze: () => {
       frozen = true;
       popupEl.style.pointerEvents = 'auto';
+      popupEl.dataset.frozen = '';
     },
     isFrozen: () => frozen,
     show,
